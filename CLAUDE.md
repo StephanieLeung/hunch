@@ -202,6 +202,12 @@ type VisionEvent =
   | { type: "slouch_start" | "slouch_end" }
 ```
 
+Agreed conventions:
+
+- **`side` is the user's left/right**, not the image's. It matches MediaPipe's landmark names when detection runs on the unmirrored video.
+- **Correction IDs are `<stretchId>.<problem>`** in snake_case, for example `neck_tilt.shoulders_down`. The same ID is the key in `src/voice/voice-lines.json` and the audio file name (`public/audio/neck_tilt.shoulders_down.mp3`).
+- **Whoever adds a correction adds its voice line** to `voice-lines.json` in the same commit. A unit test will flag any correction ID without a line once both exist.
+
 ## Gemini
 
 Three calls per user session, all from `src/server/coach-routes.ts`, all structured JSON (`responseMimeType: "application/json"` + `responseSchema`):
