@@ -30,7 +30,7 @@
   },
   "dependencies": {
     "@base-ui/react": "~1.6.0",
-    "@mediapipe/tasks-vision": "^1.2.2",
+    "@mediapipe/tasks-vision": "1.2.2",
     "ai": "7.0.107",
     "class-variance-authority": "^0.7.0",
     "clsx": "^2.1.0",

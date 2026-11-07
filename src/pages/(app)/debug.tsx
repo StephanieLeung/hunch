@@ -9,7 +9,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui'
 import { DEMO_MODE } from '@/config'
-import { baselineFromSamples, summarizeDrift, type DriftSummary } from '@/vision/calibration'
+import {
+  createFrontCalibration,
+  type CapturePhase,
+  type DriftSummary,
+  type FrontCalibration,
+} from '@/vision/calibration'
 import { VISION, type SlouchMetricKey } from '@/vision/config'
 import { drawSkeleton, MetricReadout } from '@/vision/DebugOverlay'
 import type { VisionEvent } from '@/vision/events'
@@ -19,13 +24,6 @@ import { createSlouchDetector, type Baseline, type SlouchDetector } from '@/visi
 import { createMetricsSmoother } from '@/vision/smoothing'
 
 type Status = 'idle' | 'loading' | 'running' | 'error'
-type CapturePhase = 'upright' | 'natural'
-
-interface Capture {
-  phase: CapturePhase
-  startedAt: number
-  samples: PostureMetrics[]
-}
 
 interface Recording {
   label: string
@@ -64,7 +62,8 @@ function downloadJson(name: string, data: unknown) {
   a.href = url
   a.download = name
   a.click()
-  URL.revokeObjectURL(url)
+  // Revoking synchronously can cancel the download before it starts.
+  setTimeout(() => URL.revokeObjectURL(url), 1_000)
 }
 
 export default function VisionDebugPage() {
@@ -76,8 +75,7 @@ export default function VisionDebugPage() {
   // Loop state lives in refs so the per-frame callback never goes stale.
   const smootherRef = useRef(createMetricsSmoother())
   const detectorRef = useRef<SlouchDetector | null>(null)
-  const baselineRef = useRef<Baseline | null>(null)
-  const captureRef = useRef<Capture | null>(null)
+  const captureRef = useRef<FrontCalibration | null>(null)
   const recordingRef = useRef<Recording | null>(null)
   const lastReadoutRef = useRef(0)
 
@@ -98,25 +96,8 @@ export default function VisionDebugPage() {
   }, [])
 
   function applyBaseline(b: Baseline | null) {
-    baselineRef.current = b
     detectorRef.current = b ? createSlouchDetector(b) : null
     setBaseline(b)
-  }
-
-  function finishCapture(cap: Capture, now: number) {
-    if (cap.phase === 'upright') {
-      const b = baselineFromSamples(cap.samples)
-      if (!b) {
-        captureRef.current = null
-        setError(`Calibration failed: only ${cap.samples.length} usable frames. Make sure ears and shoulders are visible.`)
-        return
-      }
-      applyBaseline(b)
-      captureRef.current = { phase: 'natural', startedAt: now, samples: [] }
-    } else {
-      captureRef.current = null
-      if (baselineRef.current) setDrift(summarizeDrift(cap.samples, baselineRef.current))
-    }
   }
 
   function onFrame(frame: PoseFrame) {
@@ -149,10 +130,17 @@ export default function VisionDebugPage() {
 
     const cap = captureRef.current
     if (cap) {
-      const elapsed = now - cap.startedAt
-      if (raw && elapsed >= VISION.calibration.settleMs) cap.samples.push(raw)
-      const total = cap.phase === 'upright' ? VISION.calibration.uprightMs : VISION.calibration.naturalMs
-      if (elapsed >= total) finishCapture(cap, now)
+      for (const ev of cap.update(raw, now)) {
+        if (ev.type === 'baseline') {
+          applyBaseline(ev.baseline)
+        } else if (ev.type === 'failed') {
+          captureRef.current = null
+          setError(`Calibration failed: only ${ev.samples} usable frames. Make sure ears and shoulders are visible.`)
+        } else {
+          captureRef.current = null
+          setDrift(ev.summary)
+        }
+      }
     }
 
     const detector = detectorRef.current
@@ -166,7 +154,7 @@ export default function VisionDebugPage() {
 
     if (now - lastReadoutRef.current >= VISION.debug.readoutIntervalMs) {
       lastReadoutRef.current = now
-      const c = captureRef.current
+      const c = captureRef.current?.state
       const st = detector?.state
       setReadout({
         fps: frame.fps,
@@ -176,14 +164,7 @@ export default function VisionDebugPage() {
         reasons: st?.reasons ?? [],
         slouching: st?.slouching ?? false,
         badForMs: st?.badForMs ?? 0,
-        capture: c
-          ? {
-              phase: c.phase,
-              remainingMs:
-                (c.phase === 'upright' ? VISION.calibration.uprightMs : VISION.calibration.naturalMs) -
-                (now - c.startedAt),
-            }
-          : null,
+        capture: c && (c.phase === 'upright' || c.phase === 'natural') ? { phase: c.phase, remainingMs: c.remainingMs } : null,
         recordingMs: recordingRef.current ? now - recordingRef.current.startedAt : null,
       })
     }
@@ -194,13 +175,16 @@ export default function VisionDebugPage() {
     if (!video) return
     setStatus('loading')
     setError(null)
+    const camera = startCamera(video)
     try {
-      const [{ landmarker, delegate: d }, stream] = await Promise.all([loadPoseLandmarker(), startCamera(video)])
+      const [{ landmarker, delegate: d }, stream] = await Promise.all([loadPoseLandmarker(), camera])
       streamRef.current = stream
       setDelegate(d)
       stopLoopRef.current = startPoseLoop(video, landmarker, onFrame)
       setStatus('running')
     } catch (err) {
+      // The camera may have started even though the model failed: turn it back off.
+      camera.then(stopCamera, () => {})
       console.error(err)
       setError(err instanceof Error ? err.message : String(err))
       setStatus('error')
@@ -223,7 +207,7 @@ export default function VisionDebugPage() {
     setDrift(null)
     applyBaseline(null)
     smootherRef.current.reset()
-    captureRef.current = { phase: 'upright', startedAt: performance.now(), samples: [] }
+    captureRef.current = createFrontCalibration()
   }
 
   function record() {

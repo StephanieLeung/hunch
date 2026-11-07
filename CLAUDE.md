@@ -53,6 +53,7 @@ DeepSpace is alpha and its APIs change between 0.x versions. **Don't write DeepS
 - **Version control is GitHub** (`origin` → `StephanieLeung/hackcamp-2026`), not the DeepSpace cloud repo. With GitHub as the source, `deploy` ships the **current checkout as-is**, including uncommitted changes. Deploy only from a clean, up-to-date `main`.
 - **Gemini and ElevenLabs are called directly with our own keys**, not through DeepSpace's integration proxy (`gemini/*`) or AI helpers. Those bill our limited DeepSpace credits.
 - **Ignore `src/ai/`** (the scaffold's chat assistant and agent tools). It runs on DeepSpace AI credits and isn't part of the product. Don't build on it or delete it.
+- **Never run `npx deepspace push`** (AGENTS.md lists it). It would make the DeepSpace cloud repo the app's source instead of GitHub, and the source is latched permanently.
 
 ## Where things go
 
@@ -64,16 +65,19 @@ src/
     pose.ts              # MediaPipe setup + detection loop
     metrics.ts           # landmarks → metrics (pure functions)
     side.ts              # side-view metrics (cva, headPitch) + facing/near-side detection
-    calibration.ts
-    slouch.ts            # slouch detector (EMA + sustained-duration rule)
+    smoothing.ts         # time-based EMA for metrics
+    calibration.ts       # baseline + drift summary, and the reusable upright → natural capture (createCapture)
+    slouch.ts            # slouch detector (sustained-duration rule, cooldown, hysteresis)
     stretches/           # one file per stretch: isInPosition + corrections
     events.ts            # VisionEvent type: the A↔B contract
     DebugOverlay.tsx
+    test-helpers.ts      # synthetic landmark builders for unit tests
   voice/                 # Tyler
     voice-lines.json     # static lines with stable IDs
     player.ts            # queue, no overlap, VOICE_MODE switching
   workmode/              # PiP widget, timers, notifications
   pages/(app)/           # app pages (dynamic; providers mounted)
+  pages/(app)/debug.tsx  # vision debug page: tune thresholds, record fixtures (devOnly in nav)
   pages/(app)/(protected)/  # pages that require sign-in
   schemas/               # profile, plan, sessions collections
   server/
@@ -82,7 +86,8 @@ src/
     stretch-library.ts   # stretch IDs + names shared with the client
 scripts/generate-voice-lines.ts
 public/audio/<id>.mp3    # committed
-public/mediapipe/        # self-hosted .task model + WASM (demo must survive bad Wi-Fi)
+public/mediapipe/        # self-hosted .task model + WASM (demo must survive bad Wi-Fi). WASM is copied from
+                         # @mediapipe/tasks-vision, pinned to an exact version: re-copy it if you bump the package
 ```
 
 Scaffold rules that bite:
@@ -290,6 +295,7 @@ npx deepspace deploy       # from a clean, up-to-date main only
 
 - Read this file and check the DeepSpace docs before writing DeepSpace code.
 - Don't add dependencies without a reason; prefer browser APIs.
+- Don't run `npm audit fix`. Its suggested fixes are downgrades (`deepspace` 0.43 → 0.4.0, `typescript-eslint` → 8.36). The findings are inside deepspace's own dependencies or lint tooling.
 - Keep `src/vision/`, `src/voice/` and `src/workmode/` free of DeepSpace imports so the fallback stays cheap.
 - Tune thresholds only in `src/vision/config.ts`.
 - Make small, focused commits with clear messages.

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { baselineFromSamples, median, summarizeDrift } from './calibration'
+import {
+  baselineFromSamples,
+  createFrontCalibration,
+  median,
+  summarizeDrift,
+  type CaptureTiming,
+  type FrontCalibration,
+} from './calibration'
 import type { PostureMetrics } from './metrics'
 
 const base: PostureMetrics = { neckRatio: 1, headSizeRatio: 0.33, shoulderTilt: 0, headTilt: 0, shoulderWidth: 0.3 }
@@ -36,5 +43,56 @@ describe('summarizeDrift', () => {
     expect(d.metrics.neckRatio.maxDeviation).toBeCloseTo(0.3)
     expect(d.metrics.neckRatio.meanDeviation).toBeCloseTo(0.15)
     expect(d.metrics.headTilt.fractionPast).toBe(0)
+  })
+})
+
+describe('createFrontCalibration', () => {
+  const timing: CaptureTiming = { uprightMs: 1_000, naturalMs: 2_000, settleMs: 200, minSamples: 5 }
+
+  /** Feeds `sample` at 10 Hz from `from` to `to` ms and collects events. */
+  function feed(cap: FrontCalibration, sample: PostureMetrics | null, from: number, to: number) {
+    const out: { t: number; e: ReturnType<FrontCalibration['update']>[number] }[] = []
+    for (let t = from; t <= to; t += 100) for (const e of cap.update(sample, t)) out.push({ t, e })
+    return out
+  }
+
+  it('produces a baseline after the upright phase, then a drift summary', () => {
+    const cap = createFrontCalibration(timing)
+    const slouched = { ...base, neckRatio: 0.7 }
+
+    expect(feed(cap, base, 0, 900)).toEqual([])
+    expect(cap.state).toEqual({ phase: 'upright', remainingMs: 100, samples: 8 }) // 200..900 ms
+
+    expect(feed(cap, base, 1_000, 1_000)).toEqual([{ t: 1_000, e: { type: 'baseline', baseline: base } }])
+    expect(cap.state).toEqual({ phase: 'natural', remainingMs: 2_000, samples: 0 })
+
+    const done = feed(cap, slouched, 1_100, 3_000)
+    expect(done).toHaveLength(1)
+    expect(done[0].t).toBe(3_000)
+    const ev = done[0].e
+    if (ev.type !== 'done') throw new Error(`expected done, got ${ev.type}`)
+    expect(ev.baseline).toEqual(base)
+    expect(ev.summary.samples).toBe(19) // 1_200..3_000 ms; the settle window is skipped
+    expect(ev.summary.slouchFraction).toBe(1)
+    expect(cap.state).toEqual({ phase: 'done', remainingMs: 0, samples: 0 })
+    expect(feed(cap, base, 3_100, 4_000)).toEqual([])
+  })
+
+  it('ignores the settle window at the start of the upright phase', () => {
+    const cap = createFrontCalibration(timing)
+    const leaning = { ...base, neckRatio: 0.5 }
+    feed(cap, leaning, 0, 100) // still settling: must not drag the baseline down
+    const [ev] = feed(cap, base, 200, 1_000)
+    expect(ev?.e).toEqual({ type: 'baseline', baseline: base })
+  })
+
+  it('fails when too few usable frames arrive, and keeps time through null frames', () => {
+    const cap = createFrontCalibration(timing)
+    feed(cap, base, 0, 300) // 2 usable samples (200, 300)
+    expect(feed(cap, null, 400, 700)).toEqual([])
+    expect(cap.state).toEqual({ phase: 'upright', remainingMs: 300, samples: 2 })
+    expect(feed(cap, null, 800, 1_000)).toEqual([{ t: 1_000, e: { type: 'failed', samples: 2 } }])
+    expect(cap.state.phase).toBe('failed')
+    expect(feed(cap, base, 1_100, 5_000)).toEqual([])
   })
 })

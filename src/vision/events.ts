@@ -6,6 +6,11 @@
  * (VISION.slouch.sustainMs) and means "play a nudge". While the user stays
  * slouched it fires again after each cooldown (VISION.slouch.cooldownMs).
  * `slouch_end` fires once when they've recovered.
+ *
+ * `side` is the USER's left/right (what the voice says: "now your left side"),
+ * not the image's. This matches MediaPipe's landmark names (LM.leftShoulder is
+ * the user's left shoulder) as long as detection runs on the unmirrored video;
+ * the on-screen mirror is CSS only.
  */
 export type VisionEvent =
   | { type: 'in_position' | 'out_of_position'; stretchId: string; side?: 'left' | 'right' }
