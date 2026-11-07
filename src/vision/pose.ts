@@ -1,0 +1,131 @@
+/**
+ * MediaPipe Pose Landmarker (lite, VIDEO mode) + camera + detection loop.
+ *
+ * Privacy: frames are processed in-browser only. Nothing here sends video
+ * anywhere; only landmark numbers leave this module.
+ *
+ * Background-safe loop: driven by the video element's own
+ * requestVideoFrameCallback (or its window's rAF), so moving the <video> into
+ * a Document Picture-in-Picture window keeps detection running while the main
+ * tab is hidden.
+ */
+
+import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision'
+import { VISION } from './config'
+import type { Landmark } from './metrics'
+
+export type Delegate = 'GPU' | 'CPU'
+
+export interface LoadedLandmarker {
+  landmarker: PoseLandmarker
+  delegate: Delegate
+}
+
+let landmarkerPromise: Promise<LoadedLandmarker> | null = null
+
+async function createLandmarker(delegate: Delegate): Promise<LoadedLandmarker> {
+  const fileset = await FilesetResolver.forVisionTasks(VISION.assets.wasmBase)
+  const landmarker = await PoseLandmarker.createFromOptions(fileset, {
+    baseOptions: { modelAssetPath: VISION.assets.poseModel, delegate },
+    runningMode: 'VIDEO',
+    numPoses: 1,
+  })
+  return { landmarker, delegate }
+}
+
+/** Singleton: the model loads once per page. Falls back to CPU if GPU fails. */
+export function loadPoseLandmarker(): Promise<LoadedLandmarker> {
+  if (!landmarkerPromise) {
+    landmarkerPromise = createLandmarker('GPU').catch((err) => {
+      console.warn('[pose] GPU delegate failed, falling back to CPU', err)
+      return createLandmarker('CPU')
+    })
+    landmarkerPromise.catch(() => {
+      landmarkerPromise = null // allow a retry
+    })
+  }
+  return landmarkerPromise
+}
+
+export async function startCamera(video: HTMLVideoElement): Promise<MediaStream> {
+  const stream = await navigator.mediaDevices.getUserMedia({
+    video: {
+      width: { ideal: VISION.camera.width },
+      height: { ideal: VISION.camera.height },
+      facingMode: 'user',
+    },
+    audio: false,
+  })
+  video.srcObject = stream
+  video.muted = true
+  video.playsInline = true
+  await video.play()
+  return stream
+}
+
+export function stopCamera(stream: MediaStream | null | undefined): void {
+  stream?.getTracks().forEach((t) => t.stop())
+}
+
+export interface PoseFrame {
+  /** null when no person was detected. */
+  landmarks: Landmark[] | null
+  /** performance.now() at detection. */
+  timestampMs: number
+  /** video width / height, for aspect-correcting x. */
+  aspect: number
+  /** Smoothed detection rate. */
+  fps: number
+}
+
+/**
+ * Runs detection on each new video frame (capped at VISION.maxFps) until the
+ * returned stop function is called.
+ */
+export function startPoseLoop(
+  video: HTMLVideoElement,
+  landmarker: PoseLandmarker,
+  onFrame: (frame: PoseFrame) => void,
+): () => void {
+  let stopped = false
+  let lastTs = 0
+  let fps = 0
+  const minInterval = 1000 / VISION.maxFps
+
+  // Use the video's own window so the loop follows the element into a PiP window.
+  const schedule = () => {
+    if (typeof video.requestVideoFrameCallback === 'function') {
+      video.requestVideoFrameCallback(tick)
+    } else {
+      ;(video.ownerDocument.defaultView ?? window).requestAnimationFrame(tick)
+    }
+  }
+
+  function tick() {
+    if (stopped) return
+    schedule()
+    const now = performance.now()
+    if (now - lastTs < minInterval * 0.9) return
+    if (video.readyState < 2 || video.videoWidth === 0) return
+
+    if (lastTs) {
+      const inst = 1000 / (now - lastTs)
+      fps = fps ? fps * 0.9 + inst * 0.1 : inst
+    }
+    lastTs = now
+
+    let landmarks: Landmark[] | null
+    try {
+      landmarks = landmarker.detectForVideo(video, now).landmarks[0] ?? null
+    } catch (err) {
+      console.error('[pose] detection failed', err)
+      return
+    }
+    onFrame({ landmarks, timestampMs: now, aspect: video.videoWidth / video.videoHeight, fps })
+  }
+
+  schedule()
+  return () => {
+    stopped = true
+  }
+}

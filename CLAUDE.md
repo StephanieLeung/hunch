@@ -13,7 +13,11 @@ A Chrome web app that helps people with desk jobs fix their posture and actually
 
 The loop: **notice the problem → fix it → keep the habit.**
 
-1. **Posture scan (onboarding).** The user calibrates by sitting up straight for ~5s, then sits naturally for ~30s. We measure how far they drift from that baseline and ask where they feel discomfort (neck, shoulders, upper back, wrists). Gemini turns this into a plan of 4–5 stretches, each with a one-line reason.
+1. **Posture scan (onboarding).** Two short captures:
+   - **Front view:** the user sits up straight for ~5s (baseline), then sits naturally for ~30s. We measure how far they drift from that baseline. This is the same view work mode uses.
+   - **Side view:** the user turns their chair 90° to the camera and repeats a shorter capture (~5s upright, ~10s natural, "look at your screen like you normally would"). This measures forward head posture directly, which the front view can only guess at. See [Side-view scan](#side-view-scan-onboarding-only).
+
+   We also ask where they feel discomfort (neck, shoulders, upper back, wrists). Gemini turns all of this into a plan of 4–5 stretches, each with a one-line reason.
 2. **Work mode.** A small always-on-top floating widget (Document Picture-in-Picture) watches posture while they work. It gives a gentle nudge after *sustained* slouching, and a stretch-break reminder every 45–60 min.
 3. **Guided stretch session.** An ElevenLabs voice coaches the user through their plan while an on-screen skeleton shows their form. **The hold timer only counts down while the user is in the correct position.** Voice corrections fire when their form is off.
 
@@ -59,6 +63,7 @@ src/
     config.ts            # every threshold, EMA alpha, duration. No magic numbers elsewhere
     pose.ts              # MediaPipe setup + detection loop
     metrics.ts           # landmarks → metrics (pure functions)
+    side.ts              # side-view metrics (cva, headPitch) + facing/near-side detection
     calibration.ts
     slouch.ts            # slouch detector (EMA + sustained-duration rule)
     stretches/           # one file per stretch: isInPosition + corrections
@@ -139,6 +144,27 @@ Normalize distances by **shoulder width** (11↔12) so metrics don't change as t
 
 Slouch rule: a key metric stays past its threshold from baseline for ≥ 30s (`DEMO_MODE`: 5s) → nudge. Cooldown between nudges: 5 min (`DEMO_MODE`: 15s).
 
+### Side-view scan (onboarding only)
+
+From the side, forward head posture is directly visible as the ear sitting in front of the shoulder. The standard measure is the **craniovertebral angle (CVA)**: the angle between horizontal and the line from the shoulder (a stand-in for the C7 vertebra) up to the ear. A smaller CVA means the head is further forward. MediaPipe Pose handles side profiles. The far-side landmarks just get low visibility, so we use the near side only.
+
+| Metric | How | Signal |
+|---|---|---|
+| `cva` | angle above horizontal of the near shoulder → near ear vector (x aspect-corrected) | drops vs side baseline = head forward |
+| `headPitch` | angle of near ear → nose vs horizontal | rises = looking down at the screen/phone |
+
+- **Facing / near side:** pick the side (7/11 vs 8/12) with higher ear + shoulder visibility. The nose's x relative to the ear gives the facing direction, so "forward" has the right sign whether they turn left or right.
+- **Rule 4 still applies:** the plan and any judgement use the change from the side upright capture to the side natural capture. Camera pitch (a laptop lid tilted back) skews the absolute CVA, so show the absolute angle only as a rough number, never as a diagnosis.
+- **Camera tilt is handled by the relative measure, not by setup instructions.** A pitched camera shifts the measured CVA by roughly the pitch angle. A typical 10–20° lid tilt is as large as the effect we're measuring, but it shifts both side captures equally. They happen seconds apart with the camera untouched, so it cancels out in the difference. Don't require users to aim the webcam level:
+  - On a laptop that means tilting the lid upright, which people undo right after, and it changes the setup we're trying to measure.
+  - We can't verify it: there's no camera-pitch signal in the video and no tilt sensor on laptops.
+  - It slows the demo down.
+
+  Instead, show a non-blocking tip in the side-scan UI: "Tip: tilt your screen roughly upright." Optionally, the sideways check can warn (never block) if the frame looks heavily tilted.
+- **Side view is onboarding only.** Work mode and stretch sessions stay front-view, because nobody works sideways to their webcam.
+- **Guide the user:** show a live "turn sideways" check (one ear and one shoulder visible, the other side's visibility low) and start capturing only once it passes.
+- **It's cuttable.** Build it after the front-view loop works. If it isn't solid by hour ~14, ship front-only onboarding.
+
 Keep metrics, slouch detection and `isInPosition` checks as **pure functions over a landmark array**. Then they can be unit-tested with vitest against landmark JSON recorded from the debug overlay (`tests/fixtures/`), with no camera needed.
 
 ### Background detection (the hour-3 risk)
@@ -175,7 +201,7 @@ type VisionEvent =
 
 Three calls per user session, all from `src/server/coach-routes.ts`, all structured JSON (`responseMimeType: "application/json"` + `responseSchema`):
 
-1. **Plan**: posture metrics summary + discomfort areas →
+1. **Plan**: posture metrics summary (front drift summary + side-view CVA change, when available) + discomfort areas →
    ```json
    {
      "stretches": [{ "id": "neck_tilt", "reason": "string", "holdSeconds": 20, "sides": "both" }],
@@ -199,7 +225,7 @@ All prompts live in `src/server/prompts.ts`.
 
 Collections (read `/guides/data-storage.md` and `/concepts/permissions.md` first; each user reads and writes only their own records):
 
-- **profile**: baseline metrics, discomfort areas
+- **profile**: baseline metrics (front, plus side-view CVA/headPitch if captured), discomfort areas
 - **plan**: current stretch plan from Gemini
 - **sessions**: date, stretches completed, % of hold time in the correct position, posture nudges during work mode
 
@@ -209,11 +235,12 @@ Collections (read `/guides/data-storage.md` and `/concepts/permissions.md` first
 - Debug overlay (skeleton + live metric readouts). **Build this first.**
 - Calibration and baseline capture
 - Posture metrics + slouch detection
+- Side-view scan metrics (CVA, head pitch, "turned sideways" check)
 - `isInPosition` + correction checks for each stretch, hold-timer logic
 
 **Tyler (Person B, app)**
 - DeepSpace deploy, secrets, `/api/coach/*` routes for Gemini and ElevenLabs
-- Onboarding flow and plan generation
+- Onboarding flow (front + "turn sideways" steps) and plan generation
 - Voice pipeline (generation script, player, `VOICE_MODE`)
 - PiP widget, notifications, work-mode timers
 
@@ -224,7 +251,7 @@ Collections (read `/guides/data-storage.md` and `/concepts/permissions.md` first
 | 0–1 | Stephanie: MediaPipe + debug overlay running. Tyler: app deployed to `<name>.app.space`, secrets set, one Gemini call working from a worker route. Both: confirm model IDs, agree on `VisionEvent`. |
 | ~3 | PiP widget keeps detection running after 10 min with the main tab in the background. If not, decide on a fallback now (for example, keep the app in its own small window instead of PiP). |
 | ~8 | Calibration + slouch detection + work-mode nudges working end to end |
-| ~14 | Full loop: scan → plan → work mode → guided session with voice |
+| ~14 | Full loop: scan → plan → work mode → guided session with voice. Side-view scan in onboarding (cut it if it isn't solid by now) |
 | 14–20 | Polish, tune thresholds on both teammates, generate final voice lines |
 | **20** | **Feature freeze.** Bug fixes only after this. |
 | 20–24 | Rehearse the demo, record a backup video, write the submission + sponsor writeups |
@@ -243,7 +270,7 @@ Log anything writeup-worthy in `docs/sponsor-notes.md` as it happens (what each 
 
 ## Demo script (~2 min)
 
-1. A judge sits down → quick calibration → posture scan → the Gemini plan appears with reasons ("your head drifts forward when focused, so we start with…").
+1. A judge sits down → quick calibration → posture scan (front, then turn sideways: "your head sits 12° further forward when you relax") → the Gemini plan appears with reasons ("your head drifts forward when focused, so we start with…").
 2. Start work mode → the floating widget appears → the judge slouches → a nudge fires (`?demo=1`).
 3. A stretch break triggers → the voice coach guides one stretch → the judge breaks form → the timer pauses and a voice correction plays → the judge fixes it → the timer resumes.
 4. The session summary is spoken. Close with the privacy point: the video never left the browser.
