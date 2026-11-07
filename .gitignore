@@ -13,3 +13,8 @@ src/router.ts
 src/modals.tsx
 .claude/launch.json
 .claude/worktrees
+
+# Impeccable (local design tooling; each dev installs their own)
+.claude/skills/impeccable/
+.claude/agents/impeccable-*.md
+.impeccable/
