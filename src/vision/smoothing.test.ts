@@ -7,6 +7,8 @@ const m = (v: number): PostureMetrics => ({
   headSizeRatio: v,
   shoulderTilt: v,
   headTilt: v,
+  shoulderY: v,
+  earY: v,
   shoulderWidth: v,
 })
 

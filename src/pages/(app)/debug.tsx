@@ -2,6 +2,10 @@
  * Vision debug page: camera + skeleton + live metrics, calibration, slouch
  * detector and a landmark-fixture recorder. Used to tune src/vision/config.ts.
  *
+ * Background test (the hour-3 risk): "Pop out" moves the video + skeleton into
+ * a Document Picture-in-Picture window and restarts the detection loop there.
+ * Hide this tab for 10 minutes; when it's visible again the run is judged.
+ *
  * Privacy: video stays in this page. Fixtures are landmark numbers only and
  * are downloaded locally, never uploaded.
  */
@@ -18,10 +22,20 @@ import {
 import { VISION, type SlouchMetricKey } from '@/vision/config'
 import { drawSkeleton, MetricReadout } from '@/vision/DebugOverlay'
 import type { VisionEvent } from '@/vision/events'
+import { createFrameStats, type HiddenRun } from '@/vision/frame-stats'
 import { computeMetrics, type Landmark, type PostureMetrics } from '@/vision/metrics'
-import { loadPoseLandmarker, startCamera, startPoseLoop, stopCamera, type Delegate, type PoseFrame } from '@/vision/pose'
+import {
+  loadPoseLandmarker,
+  startCamera,
+  startPoseLoop,
+  stopCamera,
+  type Delegate,
+  type LoadedLandmarker,
+  type PoseFrame,
+} from '@/vision/pose'
 import { createSlouchDetector, type Baseline, type SlouchDetector } from '@/vision/slouch'
 import { createMetricsSmoother } from '@/vision/smoothing'
+import { currentPipWindow, isPipSupported, openPipWindow } from '@/workmode/pip'
 
 type Status = 'idle' | 'loading' | 'running' | 'error'
 
@@ -42,6 +56,23 @@ interface Readout {
   badForMs: number
   capture: { phase: CapturePhase; remainingMs: number } | null
   recordingMs: number | null
+}
+
+interface BackgroundRun extends HiddenRun {
+  /** Whether the PiP window was open for the whole hidden period, none of it, or only part. */
+  pip: 'whole' | 'none' | 'partly'
+  endedAt: string
+}
+
+const PIP_LABEL: Record<BackgroundRun['pip'], string> = {
+  whole: 'PiP',
+  none: 'no PiP',
+  partly: 'PiP opened/closed while hidden: not a valid test',
+}
+
+function formatDuration(ms: number) {
+  const s = Math.round(ms / 1000)
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
 const EMPTY_READOUT: Readout = {
@@ -71,6 +102,15 @@ export default function VisionDebugPage() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const stopLoopRef = useRef<(() => void) | null>(null)
+  const landmarkerRef = useRef<LoadedLandmarker | null>(null)
+  /** The video + canvas container that moves into the PiP window, and its home in this page. */
+  const stageRef = useRef<HTMLDivElement>(null)
+  const stageHomeRef = useRef<HTMLDivElement>(null)
+  const pipOpenRef = useRef(false)
+  /** PiP state when the current hidden run started, and whether it changed during the run. */
+  const pipAtHideRef = useRef(false)
+  const pipChangedWhileHiddenRef = useRef(false)
+  const statsRef = useRef(createFrameStats())
 
   // Loop state lives in refs so the per-frame callback never goes stale.
   const smootherRef = useRef(createMetricsSmoother())
@@ -87,12 +127,40 @@ export default function VisionDebugPage() {
   const [drift, setDrift] = useState<DriftSummary | null>(null)
   const [events, setEvents] = useState<{ at: string; event: VisionEvent }[]>([])
   const [fixtureLabel, setFixtureLabel] = useState('upright')
+  const [pipOpen, setPipOpen] = useState(false)
+  const [hiddenNow, setHiddenNow] = useState<HiddenRun | null>(null)
+  const [runs, setRuns] = useState<BackgroundRun[]>([])
 
   useEffect(() => {
     return () => {
       stopLoopRef.current?.()
       stopCamera(streamRef.current)
+      currentPipWindow()?.close()
     }
+  }, [])
+
+  // Background test: a run starts when this tab is hidden and is judged when it's visible again.
+  useEffect(() => {
+    const onVisibility = () => {
+      const hidden = document.visibilityState === 'hidden'
+      if (hidden && !statsRef.current.current(performance.now())) {
+        pipAtHideRef.current = pipOpenRef.current
+        pipChangedWhileHiddenRef.current = false
+      }
+      const run = statsRef.current.setHidden(hidden, performance.now())
+      if (run) {
+        const pip: BackgroundRun['pip'] = pipChangedWhileHiddenRef.current
+          ? 'partly'
+          : pipAtHideRef.current
+            ? 'whole'
+            : 'none'
+        const entry = { ...run, pip, endedAt: new Date().toLocaleTimeString() }
+        setRuns((prev) => [entry, ...prev].slice(0, VISION.debug.maxEventLog))
+        setHiddenNow(null)
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [])
 
   function applyBaseline(b: Baseline | null) {
@@ -102,6 +170,7 @@ export default function VisionDebugPage() {
 
   function onFrame(frame: PoseFrame) {
     const now = frame.timestampMs
+    statsRef.current.frame(now)
     const canvas = canvasRef.current
     const video = videoRef.current
     if (canvas && video) {
@@ -167,6 +236,47 @@ export default function VisionDebugPage() {
         capture: c && (c.phase === 'upright' || c.phase === 'natural') ? { phase: c.phase, remainingMs: c.remainingMs } : null,
         recordingMs: recordingRef.current ? now - recordingRef.current.startedAt : null,
       })
+      setHiddenNow(statsRef.current.current(now))
+    }
+  }
+
+  /** (Re)starts detection on the video wherever it currently lives (page or PiP window). */
+  function restartLoop() {
+    const video = videoRef.current
+    const loaded = landmarkerRef.current
+    stopLoopRef.current?.()
+    stopLoopRef.current = null
+    if (!video || !loaded || !streamRef.current) return
+    // Moving a media element between documents can pause it.
+    video.play().catch(() => {})
+    stopLoopRef.current = startPoseLoop(video, loaded.landmarker, onFrame)
+  }
+
+  async function popOut() {
+    const stage = stageRef.current
+    if (!stage) return
+    try {
+      const { pipWidth, pipHeight } = VISION.debug.background
+      const pip = await openPipWindow(pipWidth, pipHeight)
+      pip.document.body.className = 'm-0 bg-black'
+      pip.document.body.appendChild(stage)
+      pipOpenRef.current = true
+      if (document.hidden) pipChangedWhileHiddenRef.current = true
+      setPipOpen(true)
+      restartLoop()
+      pip.addEventListener(
+        'pagehide',
+        () => {
+          stageHomeRef.current?.appendChild(stage)
+          pipOpenRef.current = false
+          if (document.hidden) pipChangedWhileHiddenRef.current = true
+          setPipOpen(false)
+          restartLoop()
+        },
+        { once: true },
+      )
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
     }
   }
 
@@ -179,6 +289,7 @@ export default function VisionDebugPage() {
     try {
       const [{ landmarker, delegate: d }, stream] = await Promise.all([loadPoseLandmarker(), camera])
       streamRef.current = stream
+      landmarkerRef.current = { landmarker, delegate: d }
       setDelegate(d)
       stopLoopRef.current = startPoseLoop(video, landmarker, onFrame)
       setStatus('running')
@@ -192,6 +303,7 @@ export default function VisionDebugPage() {
   }
 
   function stop() {
+    currentPipWindow()?.close()
     stopLoopRef.current?.()
     stopLoopRef.current = null
     stopCamera(streamRef.current)
@@ -252,10 +364,26 @@ export default function VisionDebugPage() {
       {error && <p className="rounded-md border border-red-500/50 p-2 text-sm text-red-500">{error}</p>}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <div className="relative overflow-hidden rounded-lg bg-black">
+        <div className="flex flex-col gap-2">
+          {pipOpen && (
+            <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+              Camera is in the Picture-in-Picture window. Close it to bring the video back.
+            </p>
+          )}
+          {/* The stage moves into the PiP window on "Pop out" and back on close. Its home div
+              must have no other React children, or React would insert next to a node that's gone. */}
+          <div ref={stageHomeRef}>
+          <div ref={stageRef} className="relative overflow-hidden rounded-lg bg-black">
           {/* Mirrored selfie view; landmarks stay in raw (unmirrored) coordinates. */}
           <video ref={videoRef} className="block w-full -scale-x-100" muted playsInline />
           <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 h-full w-full -scale-x-100" />
+          {running && (
+            <div className="absolute top-2 left-2 rounded bg-black/60 px-2 py-0.5 font-mono text-xs text-white">
+              {readout.fps.toFixed(0)} fps
+              {baseline && (readout.slouching ? ' · SLOUCHING' : ' · ok')}
+              {hiddenNow && ` · tab hidden ${formatDuration(hiddenNow.durationMs)}`}
+            </div>
+          )}
           {readout.capture && (
             <div className="absolute inset-x-0 top-0 bg-black/60 p-3 text-center text-white">
               <div className="text-lg font-semibold">
@@ -269,6 +397,8 @@ export default function VisionDebugPage() {
               REC {(readout.recordingMs / 1000).toFixed(1)}s
             </div>
           )}
+          </div>
+          </div>
         </div>
 
         <div className="flex flex-col gap-4">
@@ -314,6 +444,45 @@ export default function VisionDebugPage() {
               {events.map((e, i) => (
                 <li key={i}>
                   {e.at} {e.event.type}
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="flex flex-col gap-2 rounded-lg border p-3">
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold">Background test</h2>
+              {pipOpen ? (
+                <Button size="sm" variant="outline" className="ml-auto" onClick={() => currentPipWindow()?.close()}>
+                  Close PiP
+                </Button>
+              ) : (
+                <Button size="sm" className="ml-auto" onClick={popOut} disabled={!running || !isPipSupported()}>
+                  Pop out
+                </Button>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {isPipSupported()
+                ? `Pop out, then switch to another tab (or minimize this window) for ${formatDuration(
+                    VISION.debug.background.passHiddenMs,
+                  )}. Pass = ≥ ${VISION.debug.background.minFps} fps and no gap over ${
+                    VISION.debug.background.maxGapMs
+                  } ms while hidden.`
+                : 'Document Picture-in-Picture is not available in this browser. Use desktop Chrome.'}
+            </p>
+            <ul className="max-h-40 overflow-auto font-mono text-xs">
+              {runs.map((r, i) => (
+                <li key={i} className={r.passed ? 'text-green-600' : r.complete ? 'text-red-500' : 'text-muted-foreground'}>
+                  {r.endedAt} {r.passed ? 'PASS' : r.complete ? 'FAIL' : 'too short'} · hidden {formatDuration(r.durationMs)}{' '}
+                  · {r.fps.toFixed(1)} fps · max gap {Math.round(r.maxGapMs)} ms · {r.frames} frames
+                  {` · ${PIP_LABEL[r.pip]}`}
+                  {r.bucketFps.length > 1 && (
+                    <div className="pl-4 text-muted-foreground">
+                      fps per {VISION.debug.background.bucketMs / 60_000} min:{' '}
+                      {r.bucketFps.map((f) => f.toFixed(1)).join(' → ')}
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>

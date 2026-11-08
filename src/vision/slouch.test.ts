@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { SlouchConfig } from './config'
 import type { VisionEvent } from './events'
-import type { PostureMetrics } from './metrics'
+import { computeMetrics, type PostureMetrics } from './metrics'
 import { createSlouchDetector, deviations, slouchReasons } from './slouch'
+import { makePose } from './test-helpers'
 
-const base: PostureMetrics = { neckRatio: 1, headSizeRatio: 0.33, shoulderTilt: 0, headTilt: 0, shoulderWidth: 0.3 }
+const base: PostureMetrics = { neckRatio: 1, headSizeRatio: 0.33, shoulderTilt: 0, headTilt: 0, shoulderY: 0.7, earY: 0.4, shoulderWidth: 0.3 }
 const good = base
 const bad: PostureMetrics = { ...base, neckRatio: 0.8 } // 20% drop
 const borderline: PostureMetrics = { ...base, neckRatio: 0.89 } // 11%: under 12% but over 0.8 × 12%
@@ -15,6 +16,9 @@ const cfg: SlouchConfig = {
     headSizeRatio: { enabled: true, threshold: 0.1 },
     shoulderTilt: { enabled: true, threshold: 7 },
     headTilt: { enabled: false, threshold: 10 },
+    shoulderY: { enabled: true, threshold: 0.15 },
+    shoulderWidth: { enabled: true, threshold: 0.1 },
+    shoulderShrug: { enabled: true, threshold: 0.05 },
   },
   sustainMs: 5_000,
   cooldownMs: 15_000,
@@ -40,6 +44,60 @@ describe('deviations / slouchReasons', () => {
   it('ignores disabled metrics', () => {
     expect(slouchReasons({ ...base, headTilt: 30 }, base, cfg)).toEqual([])
     expect(slouchReasons({ ...base, shoulderTilt: 8 }, base, cfg)).toEqual(['shoulderTilt'])
+  })
+})
+
+describe('reclining back into the chair', () => {
+  // Upright baseline vs the same body sunk ~0.1 frame heights and ~13% farther from the camera.
+  const upright = computeMetrics(makePose())!
+  const reclined = computeMetrics(
+    makePose({ shoulderY: 0.8, earY: 0.55, shoulderHalfW: 0.13, earHalfW: 0.05 * (0.13 / 0.15) }),
+  )!
+
+  it('is invisible to the shoulder-width-normalized ratios', () => {
+    const reasons = slouchReasons(reclined, upright, cfg)
+    expect(reasons).not.toContain('neckRatio')
+    expect(reasons).not.toContain('headSizeRatio')
+  })
+
+  it('is caught by the sink and lean-back metrics', () => {
+    const d = deviations(reclined, upright)
+    expect(d.shoulderY).toBeCloseTo(0.1 / 0.3) // dropped a third of a shoulder width
+    expect(d.shoulderWidth).toBeCloseTo(0.04 / 0.3) // 13% narrower
+    expect(slouchReasons(reclined, upright, cfg)).toEqual(['shoulderY', 'shoulderWidth'])
+  })
+
+  it('does not flag leaning toward the camera as reclining', () => {
+    const closer = computeMetrics(makePose({ shoulderHalfW: 0.18, earHalfW: 0.06 }))!
+    expect(deviations(closer, upright).shoulderWidth).toBeLessThan(0)
+  })
+})
+
+describe('shoulder shrug', () => {
+  // makePose: shoulders at y 0.7, ears at 0.4, shoulder width 0.3.
+  const upright = computeMetrics(makePose())!
+
+  it('catches shoulders rising toward the ears', () => {
+    const shrug = computeMetrics(makePose({ shoulderY: 0.67 }))! // up 0.03 = 10% of shoulder width
+    expect(deviations(shrug, upright).shoulderShrug).toBeCloseTo(0.1)
+    expect(slouchReasons(shrug, upright, cfg)).toContain('shoulderShrug')
+  })
+
+  it('ignores sitting up taller (shoulders and ears rise together)', () => {
+    const taller = computeMetrics(makePose({ shoulderY: 0.65, earY: 0.35 }))!
+    expect(deviations(taller, upright).shoulderShrug).toBeCloseTo(0)
+  })
+
+  it('ignores head-forward (ears drop, shoulders stay)', () => {
+    const headDown = computeMetrics(makePose({ earY: 0.45 }))!
+    expect(deviations(headDown, upright).shoulderShrug).toBe(0)
+    expect(slouchReasons(headDown, upright, cfg)).toContain('neckRatio')
+  })
+
+  it('counts only the part of the rise that also shortened the neck', () => {
+    // Sat up 0.03 AND shrugged 0.02 on top: shoulders up 0.05, ears up 0.03.
+    const both = computeMetrics(makePose({ shoulderY: 0.65, earY: 0.37 }))!
+    expect(deviations(both, upright).shoulderShrug).toBeCloseTo(0.02 / 0.3)
   })
 })
 
