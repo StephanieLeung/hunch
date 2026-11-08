@@ -43,7 +43,7 @@ export function HoldRing({ progress, remainingMs, state, className }: HoldRingPr
           r={r}
           fill="none"
           strokeWidth={14}
-          className={cn('transition-colors duration-300', paused ? 'stroke-input' : 'stroke-sky')}
+          className={cn('transition-colors duration-300', paused ? 'stroke-input' : 'stroke-sky-field')}
           strokeDasharray={paused ? '2 14' : undefined}
           strokeLinecap="round"
         />
@@ -58,7 +58,7 @@ export function HoldRing({ progress, remainingMs, state, className }: HoldRingPr
           strokeDashoffset={c * (1 - p)}
           className={cn(
             'transition-[stroke-dashoffset,opacity] duration-300 ease-linear',
-            done ? 'stroke-teal' : paused ? 'stroke-navy opacity-30' : 'stroke-teal',
+            done ? 'stroke-teal' : paused ? 'stroke-ink opacity-30' : 'stroke-teal',
           )}
         />
       </svg>

@@ -78,7 +78,7 @@ export function PlanView({ plan, insight, compact = false, actions }: PlanViewPr
       <ol className="flex flex-col divide-y divide-border rounded-3xl border-2 border-border bg-card">
         {plan.stretches.map((s, i) => (
           <li key={s.id} className="flex items-start gap-4 px-5 py-4">
-            <span className="mt-1 grid size-8 shrink-0 place-items-center rounded-full border-2 border-navy font-display text-base font-bold text-navy">
+            <span className="mt-1 grid size-8 shrink-0 place-items-center rounded-full border-2 border-ink font-display text-base font-bold text-ink">
               {i + 1}
             </span>
             <Cat pose={s.id} className="size-16 shrink-0" />

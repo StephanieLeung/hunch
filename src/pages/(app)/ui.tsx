@@ -6,6 +6,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui'
+import { ThemeMenu, ThemeSegmented } from '@/components/ThemeToggle'
 import {
   BuildingPlan,
   CameraStage,
@@ -60,7 +61,16 @@ const SWATCHES = [
   ['gold (nudge only)', 'bg-gold', '#F5BF53'],
   ['lilac', 'bg-lilac', '#E7C9F5'],
   ['peach', 'bg-peach', '#FCDCCF'],
-  ['background', 'bg-background', '#F4F8FD'],
+] as const
+
+/** Semantic tokens: these flip with the theme (themes.css). Day value, then night. */
+const THEMED_SWATCHES = [
+  ['background', 'bg-background', '#F4F8FD · #0F1A2B'],
+  ['card', 'bg-card', '#FFFFFF · #17253A'],
+  ['ink (page text, outlines)', 'bg-ink', '#213553 · #E2EBF6'],
+  ['sky-field (large sky areas)', 'bg-sky-field', '#CAE1F5 · #1C3658'],
+  ['lilac-field', 'bg-lilac-field', '#E7C9F5 · #2E2750'],
+  ['muted', 'bg-muted', '#E8F0F9 · #1B2A40'],
 ] as const
 
 const POSES: CatPose[] = ['tall', 'slouch', 'rest', 'away', 'neck_tilt', 'side_reach', 'chest_opener', 'cross_body', 'shrug_up']
@@ -142,7 +152,7 @@ export default function UiPreviewPage() {
             <a
               key={id}
               href={`#${id}`}
-              className="rounded-full border-2 border-border bg-card px-3 py-1 text-sm font-semibold text-foreground outline-none hover:border-navy focus-visible:ring-[3px] focus-visible:ring-navy/45"
+              className="rounded-full border-2 border-border bg-card px-3 py-1 text-sm font-semibold text-foreground outline-none hover:border-ink focus-visible:ring-[3px] focus-visible:ring-ink/45"
             >
               {label}
             </a>
@@ -150,11 +160,28 @@ export default function UiPreviewPage() {
         </nav>
       </header>
 
-      <Section id="specimen" title="Specimen" note="nwHacks palette. Pink is reserved for the one primary action; gold appears only for a real, sustained slouch.">
+      <Section
+        id="specimen"
+        title="Specimen"
+        note="nwHacks palette. Pink is reserved for the one primary action; gold appears only for a real, sustained slouch. Use the theme button in the nav to review the night theme: fields flip, stickers glow."
+      >
+        <h3 className="text-lg font-bold text-foreground">Stickers: fixed in every theme</h3>
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {SWATCHES.map(([name, cls, hex]) => (
             <li key={name} className="flex items-center gap-3">
-              <span className={`size-12 shrink-0 rounded-2xl border-2 border-navy/20 ${cls}`} />
+              <span className={`size-12 shrink-0 rounded-2xl border-2 border-ink/20 ${cls}`} />
+              <span className="text-sm">
+                <span className="block font-semibold text-foreground">{name}</span>
+                <span className="font-mono text-xs text-muted-foreground">{hex}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <h3 className="text-lg font-bold text-foreground">Semantic: day · night</h3>
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {THEMED_SWATCHES.map(([name, cls, hex]) => (
+            <li key={name} className="flex items-center gap-3">
+              <span className={`size-12 shrink-0 rounded-2xl border-2 border-ink/20 ${cls}`} />
               <span className="text-sm">
                 <span className="block font-semibold text-foreground">{name}</span>
                 <span className="font-mono text-xs text-muted-foreground">{hex}</span>
@@ -166,7 +193,7 @@ export default function UiPreviewPage() {
           <p className="font-display text-6xl leading-none font-extrabold">Baloo 2 display, 800</p>
           <p className="font-display text-3xl leading-tight font-bold">Section heading, 700</p>
           <p className="text-base">Body text uses the system UI face for comfortable reading on any laptop.</p>
-          <p className="text-sm text-muted-foreground">Secondary text in muted navy, at least 4.5:1 on every ground it sits on.</p>
+          <p className="text-sm text-muted-foreground">Secondary text in muted ink, at least 4.5:1 on every ground it sits on.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Button size="lg">Primary action</Button>
@@ -176,6 +203,14 @@ export default function UiPreviewPage() {
           <Button loading>Loading</Button>
           <Button disabled>Disabled</Button>
           <Button variant="destructive">Destructive</Button>
+        </div>
+        <div className="flex flex-wrap items-end gap-8">
+          <Specimen caption="ThemeSegmented (Settings → Appearance)">
+            <ThemeSegmented />
+          </Specimen>
+          <Specimen caption="ThemeMenu (nav, landing header)">
+            <ThemeMenu />
+          </Specimen>
         </div>
       </Section>
 
@@ -311,7 +346,7 @@ export default function UiPreviewPage() {
       <Section id="widget" title="Work-mode widget" note="Shown at its real 320×180 Picture-in-Picture size. The first one is interactive (pause / resume).">
         <div className="flex flex-wrap gap-6">
           <Specimen caption={widgetPaused ? 'paused (interactive)' : 'good (interactive)'}>
-            <div className="w-fit overflow-hidden rounded-xl border-2 border-navy/30 shadow-[0_12px_28px_-12px_rgba(33,53,83,0.45)]">
+            <div className="w-fit overflow-hidden rounded-xl border-2 border-ink/30 shadow-[0_12px_28px_-12px_rgba(33,53,83,0.45)]">
               <WorkWidget
                 status={widgetPaused ? 'paused' : 'good'}
                 nextBreakMs={32 * 60_000 + 10_000}
@@ -321,7 +356,7 @@ export default function UiPreviewPage() {
           </Specimen>
           {(['slouching', 'away', 'paused'] as PostureStatus[]).map((status) => (
             <Specimen key={status} caption={status}>
-              <div className="w-fit overflow-hidden rounded-xl border-2 border-navy/30 shadow-[0_12px_28px_-12px_rgba(33,53,83,0.45)]">
+              <div className="w-fit overflow-hidden rounded-xl border-2 border-ink/30 shadow-[0_12px_28px_-12px_rgba(33,53,83,0.45)]">
                 <WorkWidget status={status} nextBreakMs={4 * 60_000 + 5_000} />
               </div>
             </Specimen>

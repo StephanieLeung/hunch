@@ -52,14 +52,14 @@ export function HomeHub({ stage, plan, name, action, planActions }: HomeHubProps
                 {current && <Cat pose={s.pose} className="size-16 sm:size-20" />}
               </div>
               <div className="flex w-full items-center">
-                <span className={cn('h-1 flex-1 rounded-full', i === 0 ? 'invisible' : done || current ? 'bg-navy' : 'bg-border')} />
+                <span className={cn('h-1 flex-1 rounded-full', i === 0 ? 'invisible' : done || current ? 'bg-ink' : 'bg-border')} />
                 <span
                   className={cn(
                     'size-4 shrink-0 rounded-full border-2',
-                    current ? 'border-navy bg-butter' : done ? 'border-navy bg-navy' : 'border-input bg-card',
+                    current ? 'border-ink bg-butter' : done ? 'border-ink bg-ink' : 'border-input bg-card',
                   )}
                 />
-                <span className={cn('h-1 flex-1 rounded-full', i === STAGES.length - 1 ? 'invisible' : done ? 'bg-navy' : 'bg-border')} />
+                <span className={cn('h-1 flex-1 rounded-full', i === STAGES.length - 1 ? 'invisible' : done ? 'bg-ink' : 'bg-border')} />
               </div>
               <span className={cn('text-sm', current ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
                 {s.label}
@@ -71,11 +71,11 @@ export function HomeHub({ stage, plan, name, action, planActions }: HomeHubProps
       </ol>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <section className="flex flex-col items-start gap-4 rounded-3xl bg-sky p-6 sm:p-8" aria-labelledby="next-step">
-          <h2 id="next-step" className="text-3xl leading-tight font-bold text-navy">
+        <section className="flex flex-col items-start gap-4 rounded-3xl bg-sky-field p-6 sm:p-8" aria-labelledby="next-step">
+          <h2 id="next-step" className="text-3xl leading-tight font-bold text-ink">
             {next.title}
           </h2>
-          <p className="max-w-md text-base text-navy">{next.body}</p>
+          <p className="max-w-md text-base text-ink">{next.body}</p>
           <div className="pt-1">{action}</div>
         </section>
         <section className="flex flex-col gap-3 rounded-3xl border-2 border-border bg-card p-6" aria-labelledby="plan-preview">
