@@ -51,6 +51,34 @@ export const VISION = {
     minSamples: 20,
   },
 
+  /**
+   * Side-view scan (onboarding only): forward head posture from the side.
+   * Judged on the CHANGE from sitting upright to sitting naturally (rule 4): camera pitch
+   * shifts the absolute angle, but equally in both captures, so it cancels out.
+   */
+  side: {
+    /** The near-side ear and shoulder must be at least this visible. */
+    minVisibility: 0.5,
+    /**
+     * "Turned sideways" when the shoulders' horizontal spread ÷ the near ear-to-shoulder height
+     * is at most this. Facing the camera reads ~1.5–2.5 (shoulders side by side); side-on, the
+     * shoulders overlap and it reads ~0–0.4. Tune on /debug (`spread`).
+     */
+    maxShoulderSpread: 0.6,
+    /** The sideways check must pass this long before the capture starts (no false starts). */
+    sidewaysHoldMs: 1_000,
+    timing: {
+      /** "Sit up straight" side capture → side baseline. */
+      uprightMs: demo(5_000, 3_000),
+      /** "Look at your screen like you normally would" → summary for the plan. */
+      naturalMs: demo(10_000, 6_000),
+      settleMs: 1_000,
+      minSamples: 15,
+    },
+    /** A natural-capture frame counts as "head forward" when its CVA is this many degrees below upright. */
+    forwardHeadDeg: 5,
+  },
+
   slouch: {
     /** Per-metric thresholds vs baseline. Set enabled:false to drop a noisy metric. */
     metrics: {

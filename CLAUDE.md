@@ -65,18 +65,18 @@ src/
   constants.ts           # APP_NAME ("Hunch"): the display name lives here only
   vision/                # Stephanie
     engine/              # THE entry point for pages: import from '@/vision/engine'. createVisionEngine()
-                         # (camera, pose, metrics) runs tasks: calibrate(), startWorkMode(), runStretch(),
+                         # (camera, pose, metrics) runs tasks: calibrate(), calibrateSide(), startWorkMode(), runStretch(),
                          # emits VisionEvents; React: useVisionEngine, VisionView, useVisionEvents,
                          # useVisionSnapshot. Usage walkthrough at the top of engine/engine.ts
     config.ts            # every threshold, EMA alpha, duration. No magic numbers elsewhere
     pose.ts              # MediaPipe setup + detection loop
     metrics.ts           # landmarks → metrics (pure functions)
-    side.ts              # (todo) side-view metrics (cva, headPitch) + facing/near-side detection
+    side.ts              # side-view metrics (cva, headPitch) + facing/near-side + "turned sideways" check
     smoothing.ts         # time-based EMA for metrics
     calibration.ts       # baseline + drift summary, and the reusable upright → natural capture (createCapture)
     slouch.ts            # slouch detector (sustained-duration rule, cooldown, hysteresis)
     frame-stats.ts       # detection-rate / gap stats for the PiP background test on /debug
-    stretches/           # (todo) one file per stretch: isInPosition + corrections
+    stretches/           # one file per stretch (check + corrections), runner.ts (hold timer, reps, cooldowns)
     events.ts            # VisionEvent type: the A↔B contract
     DebugOverlay.tsx
     test-helpers.ts      # synthetic landmark builders for unit tests

@@ -66,3 +66,56 @@ export function makePose(spec: PoseSpec = {}): Landmark[] {
   }
   return lms
 }
+
+export interface SidePoseSpec {
+  /** +1 = facing the image's right, −1 = its left. */
+  facing?: 1 | -1
+  /** Which of the user's sides faces the camera. */
+  nearSide?: 'left' | 'right'
+  /** Near shoulder position. */
+  shoulderX?: number
+  shoulderY?: number
+  /** Vertical shoulder → ear distance. */
+  earHeight?: number
+  /** How far the ear sits in FRONT of the shoulder (toward the face). 0 = straight above. */
+  earForward?: number
+  /** Nose position relative to the ear: forward and down. */
+  noseForward?: number
+  noseDrop?: number
+  /** Horizontal offset of the far shoulder behind the near one (side-on they nearly overlap). */
+  farShoulderOffset?: number
+  nearVisibility?: number
+  farVisibility?: number
+}
+
+/** A seated side profile: near ear + shoulder visible, far side mostly hidden behind them. */
+export function makeSidePose(spec: SidePoseSpec = {}): Landmark[] {
+  const {
+    facing = 1,
+    nearSide = 'left',
+    shoulderX = 0.5,
+    shoulderY = 0.7,
+    earHeight = 0.3,
+    earForward = 0,
+    noseForward = 0.06,
+    noseDrop = 0.02,
+    farShoulderOffset = 0.03,
+    nearVisibility = 0.95,
+    farVisibility = 0.2,
+  } = spec
+  const lms: Landmark[] = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibility: 0.05 }))
+  const set = (i: number, x: number, y: number, visibility: number) => (lms[i] = { x, y, z: 0, visibility })
+  const near = nearSide === 'left' ? { ear: LM.leftEar, shoulder: LM.leftShoulder, eye: LM.leftEye } : { ear: LM.rightEar, shoulder: LM.rightShoulder, eye: LM.rightEye }
+  const far = nearSide === 'left' ? { ear: LM.rightEar, shoulder: LM.rightShoulder, eye: LM.rightEye } : { ear: LM.leftEar, shoulder: LM.leftShoulder, eye: LM.leftEye }
+
+  const earX = shoulderX + facing * earForward
+  const earY = shoulderY - earHeight
+  set(near.shoulder, shoulderX, shoulderY, nearVisibility)
+  set(near.ear, earX, earY, nearVisibility)
+  set(LM.nose, earX + facing * noseForward, earY + noseDrop, nearVisibility)
+  set(near.eye, earX + facing * noseForward * 0.7, earY - 0.01, nearVisibility)
+  set(far.shoulder, shoulderX - facing * farShoulderOffset, shoulderY, farVisibility)
+  set(far.ear, earX - facing * 0.01, earY, farVisibility)
+  set(far.eye, earX + facing * noseForward * 0.6, earY - 0.01, farVisibility)
+  return lms
+}

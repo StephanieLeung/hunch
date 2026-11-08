@@ -11,6 +11,9 @@
  *   const cal = engine.calibrate()               // poll cal.state for the countdown
  *   const outcome = await cal.result             // { status: 'done', baseline, drift } | failed | cancelled
  *
+ *   const side = engine.calibrateSide()          // onboarding: waits for "turned sideways", then captures
+ *   const s2 = await side.result                 // { status: 'done', summary: { cvaDrop, ... } } for the plan
+ *
  *   const work = engine.startWorkMode(baseline)  // slouch_start / slouch_end events; work.state.nudges
  *   work.stop()
  *
@@ -34,6 +37,11 @@ import { createMetricsSmoother } from '../smoothing'
 import { createEmitter, type Listener, type Unsubscribe } from './emitter'
 import { createCameraSource, type FrameSource, type FrameSourceInfo } from './source'
 import { createCalibrationTask, type CalibrationHandle, type CalibrationOptions } from './tasks/calibration'
+import {
+  createSideCalibrationTask,
+  type SideCalibrationHandle,
+  type SideCalibrationOptions,
+} from './tasks/side-calibration'
 import { createStretchTask, type StretchHandle, type StretchOptions, type StretchTask } from './tasks/stretch'
 import { createWorkModeTask, type WorkModeHandle, type WorkModeOptions } from './tasks/work-mode'
 import type { EngineFrame, FrameTask } from './types'
@@ -65,11 +73,17 @@ export interface VisionEngine {
   onStatus(listener: Listener<EngineStatus>): Unsubscribe
 
   calibrate(options?: CalibrationOptions): CalibrationHandle
+  /**
+   * Onboarding side-view scan: waits for the user to turn sideways, then captures upright and
+   * natural. Shares the calibration slot, so it replaces a running front calibration (and vice versa).
+   */
+  calibrateSide(options?: SideCalibrationOptions): SideCalibrationHandle
   startWorkMode(baseline: Baseline, options?: WorkModeOptions): WorkModeHandle
   runStretch(options: StretchOptions): StretchHandle
   /** Active task handles (null when the slot is empty or finished). */
   readonly active: {
-    readonly calibration: CalibrationHandle | null
+    /** The front calibration or the side scan, whichever is running. */
+    readonly calibration: CalibrationHandle | SideCalibrationHandle | null
     readonly workMode: WorkModeHandle | null
     readonly stretch: StretchHandle | null
   }
@@ -201,6 +215,9 @@ export function createVisionEngine({
       smoother.reset()
       return attach('calibration', createCalibrationTask(options))
     },
+    calibrateSide(options) {
+      return attach('calibration', createSideCalibrationTask(options))
+    },
     startWorkMode(baseline, options) {
       return attach('workMode', createWorkModeTask(baseline, events.emit, options))
     },
@@ -209,7 +226,7 @@ export function createVisionEngine({
     },
     active: {
       get calibration() {
-        return handle<CalibrationHandle>('calibration')
+        return handle<CalibrationHandle | SideCalibrationHandle>('calibration')
       },
       get workMode() {
         return handle<WorkModeHandle>('workMode')

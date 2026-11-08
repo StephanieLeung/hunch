@@ -16,6 +16,14 @@ export type { ViewOptions } from './view'
 
 export { createCalibrationTask } from './tasks/calibration'
 export type { CalibrationHandle, CalibrationOptions, CalibrationOutcome } from './tasks/calibration'
+export { createSideCalibrationTask } from './tasks/side-calibration'
+export type {
+  SideCalibrationHandle,
+  SideCalibrationOptions,
+  SideCalibrationOutcome,
+  SideCalibrationState,
+} from './tasks/side-calibration'
+export type { SideBaseline, SideMetrics, SideSummary } from '../side'
 export { createWorkModeTask } from './tasks/work-mode'
 export type { WorkModeHandle, WorkModeOptions, WorkModeState } from './tasks/work-mode'
 export { createStretchTask } from './tasks/stretch'

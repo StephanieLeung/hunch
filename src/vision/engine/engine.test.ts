@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { VISION } from '../config'
 import type { VisionEvent } from '../events'
 import { computeMetrics, type Landmark } from '../metrics'
-import { makePose } from '../test-helpers'
+import { makePose, makeSidePose } from '../test-helpers'
 import { createEmitter } from './emitter'
 import { createVisionEngine } from './engine'
 import { createManualSource, type ManualSource } from './source'
@@ -101,6 +101,48 @@ describe('calibration', () => {
     const cal = engine.calibrate({ timing })
     feed(source, null, 0, 1_000)
     await expect(cal.result).resolves.toEqual({ status: 'failed', phase: 'upright', samples: 0 })
+  })
+})
+
+describe('side scan', () => {
+  const options = { timing: { uprightMs: 1_000, naturalMs: 1_000, settleMs: 0, minSamples: 5 }, sidewaysHoldMs: 300 }
+
+  it('waits for the user to turn sideways, then measures the forward-head change', async () => {
+    const { source, engine } = await setup()
+    const side = engine.calibrateSide(options)
+    const started = vi.fn()
+    side.onCaptureStart(started)
+
+    feed(source, upright, 0, 1_000) // still facing the camera
+    expect(side.state.phase).toBe('waiting')
+    expect(side.state.sideways).toBe(false)
+    expect(started).not.toHaveBeenCalled()
+
+    feed(source, makeSidePose(), 1_100, 2_700) // side-on, upright: hold 300 ms, then 1 s capture
+    expect(started).toHaveBeenCalledOnce()
+    feed(source, makeSidePose({ earForward: 0.1 }), 2_800, 4_000) // relaxed: head forward
+
+    const outcome = await side.result
+    expect(outcome.status).toBe('done')
+    if (outcome.status !== 'done') return
+    expect(outcome.baseline.cva).toBeCloseTo(90)
+    expect(outcome.summary.cvaDrop).toBeGreaterThan(15)
+    expect(engine.active.calibration).toBeNull()
+  })
+
+  it('fails if the user turns back to the screen for the whole natural phase', async () => {
+    const { source, engine } = await setup()
+    const side = engine.calibrateSide(options)
+    feed(source, makeSidePose(), 0, 1_400)
+    feed(source, upright, 1_500, 3_000)
+    await expect(side.result).resolves.toMatchObject({ status: 'failed', phase: 'natural' })
+  })
+
+  it('shares the calibration slot with the front calibration', async () => {
+    const { engine } = await setup()
+    const front = engine.calibrate()
+    engine.calibrateSide()
+    await expect(front.result).resolves.toEqual({ status: 'cancelled' })
   })
 })
 

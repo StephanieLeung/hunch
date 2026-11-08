@@ -31,6 +31,9 @@ import {
   type Baseline,
   type DriftSummary,
   type Side,
+  type SideCalibrationHandle,
+  type SideCalibrationState,
+  type SideSummary,
   type StretchHandle,
   type StretchRunnerState,
   type VisionStretchId,
@@ -58,6 +61,7 @@ interface Readout {
   badForMs: number
   capture: { phase: CapturePhase; remainingMs: number } | null
   recordingMs: number | null
+  side: SideCalibrationState | null
   stretch: StretchRunnerState | null
   hidden: HiddenRun | null
 }
@@ -84,6 +88,7 @@ const EMPTY_READOUT: Readout = {
   badForMs: 0,
   capture: null,
   recordingMs: null,
+  side: null,
   stretch: null,
   hidden: null,
 }
@@ -124,6 +129,7 @@ export default function VisionDebugPage() {
   // Refs: read from per-frame callbacks, never stale.
   const baselineRef = useRef<Baseline | null>(null)
   const stretchRef = useRef<StretchHandle | null>(null)
+  const sideRef = useRef<SideCalibrationHandle | null>(null)
   const recordingRef = useRef<Recording | null>(null)
   const speakRef = useRef(true)
   const statsRef = useRef(createFrameStats())
@@ -140,6 +146,8 @@ export default function VisionDebugPage() {
   const [stretchId, setStretchId] = useState<VisionStretchId>('neck_tilt')
   const [stretchSide, setStretchSide] = useState<Side>('left')
   const [stretchOn, setStretchOn] = useState(false)
+  const [sideOn, setSideOn] = useState(false)
+  const [sideSummary, setSideSummary] = useState<SideSummary | null>(null)
   const [stretchEvents, setStretchEvents] = useState<{ at: string; text: string }[]>([])
   const [speak, setSpeak] = useState(true)
   const [pipOpen, setPipOpen] = useState(false)
@@ -199,11 +207,13 @@ export default function VisionDebugPage() {
       reasons: work?.reasons ?? [],
       slouching: work?.slouching ?? false,
       badForMs: work?.badForMs ?? 0,
+      // Front calibration banner only; the side scan has its own.
       capture:
-        cal && (cal.phase === 'upright' || cal.phase === 'natural')
+        cal && !sideRef.current && (cal.phase === 'upright' || cal.phase === 'natural')
           ? { phase: cal.phase, remainingMs: cal.remainingMs }
           : null,
       recordingMs: recordingRef.current ? f.timestampMs - recordingRef.current.startedAt : null,
+      side: sideRef.current?.state ?? null,
       // The handle keeps its last state after it finishes, so "DONE" stays visible.
       stretch: stretchRef.current?.state ?? null,
       hidden: statsRef.current.current(f.timestampMs),
@@ -297,10 +307,32 @@ export default function VisionDebugPage() {
     }
   }
 
+  function startSideScan() {
+    setError(null)
+    setSideSummary(null)
+    const handle = engine.calibrateSide()
+    sideRef.current = handle
+    setSideOn(true)
+    void handle.result.then((outcome) => {
+      if (outcome.status === 'done') setSideSummary(outcome.summary)
+      else if (outcome.status === 'failed')
+        setError(
+          `Side scan failed: only ${outcome.samples} usable side-on frames while sitting ${outcome.phase}. Turn further sideways and keep your near ear and shoulder in view.`,
+        )
+    })
+  }
+
+  function stopSideScan() {
+    sideRef.current?.cancel()
+    sideRef.current = null
+    setSideOn(false)
+  }
+
   function stop() {
     currentPipWindow()?.close()
     recordingRef.current = null
     stopStretch()
+    stopSideScan()
     vision.stop() // cancels calibration and work mode too
     applyBaseline(null)
   }
@@ -314,7 +346,9 @@ export default function VisionDebugPage() {
     }
   }
 
-  const busy = !!readout.capture || readout.recordingMs !== null
+  const sideState = sideOn ? readout.side : null
+  const sideScanning = !!sideState && sideState.phase !== 'done' && sideState.phase !== 'failed'
+  const busy = !!readout.capture || readout.recordingMs !== null || sideScanning
   const sustainPct = Math.min(100, (readout.badForMs / VISION.slouch.sustainMs) * 100)
   const stretchState = stretchOn ? readout.stretch : null
   const shownError = error ?? vision.error?.message ?? null
@@ -369,6 +403,25 @@ export default function VisionDebugPage() {
               <div className="font-mono text-sm">{Math.max(0, readout.capture.remainingMs / 1000).toFixed(1)}s</div>
             </div>
           )}
+          {!pipOpen && sideScanning && sideState && (
+            <div className="absolute inset-x-0 top-0 rounded-t-lg bg-black/60 p-3 text-center text-white">
+              <div className="text-lg font-semibold">
+                {sideState.phase === 'waiting'
+                  ? 'Turn your chair sideways to the camera'
+                  : sideState.phase === 'upright'
+                    ? 'Sit up straight'
+                    : 'Look at your screen like you normally would'}
+              </div>
+              <div className="font-mono text-sm">
+                {sideState.phase === 'waiting'
+                  ? sideState.sideways
+                    ? 'Sideways ✓ hold still…'
+                    : 'Not sideways yet'
+                  : `${Math.max(0, sideState.remainingMs / 1000).toFixed(1)}s${sideState.sideways ? '' : ' · turn back sideways'}`}
+              </div>
+              <div className="text-xs opacity-80">Tip: tilt your screen roughly upright.</div>
+            </div>
+          )}
           {!pipOpen && readout.recordingMs !== null && (
             <div className="absolute right-2 bottom-2 rounded bg-red-600 px-2 py-1 font-mono text-xs text-white">
               REC {(readout.recordingMs / 1000).toFixed(1)}s
@@ -395,6 +448,39 @@ export default function VisionDebugPage() {
             {drift && (
               <pre className="max-h-48 overflow-auto rounded bg-muted p-2 text-[11px]">
                 {JSON.stringify(drift, (_k, v: unknown) => (typeof v === 'number' ? Number(v.toFixed(3)) : v), 2)}
+              </pre>
+            )}
+          </section>
+
+          <section className="flex flex-col gap-2 rounded-lg border p-3">
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold">Side scan</h2>
+              {sideScanning ? (
+                <Button size="sm" variant="outline" className="ml-auto" onClick={stopSideScan}>
+                  Cancel
+                </Button>
+              ) : (
+                <Button size="sm" className="ml-auto" onClick={startSideScan} disabled={!running || busy}>
+                  {sideSummary ? 'Rescan' : 'Side scan'}
+                </Button>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Turn sideways, then {(VISION.side.timing.uprightMs / 1000).toFixed(0)}s upright,{' '}
+              {(VISION.side.timing.naturalMs / 1000).toFixed(0)}s natural. Judged on the change, not the absolute angle.
+            </p>
+            {sideState?.current ? (
+              <p className="font-mono text-xs">
+                {sideState.current.sideways ? 'sideways ✓' : 'not sideways'} · near {sideState.current.nearSide} · spread{' '}
+                {sideState.current.spread.toFixed(2)} / {VISION.side.maxShoulderSpread} · CVA {sideState.current.cva.toFixed(1)}° ·
+                pitch {sideState.current.headPitch.toFixed(1)}°
+              </p>
+            ) : (
+              sideOn && <p className="font-mono text-xs text-muted-foreground">near ear/shoulder not visible</p>
+            )}
+            {sideSummary && (
+              <pre className="max-h-40 overflow-auto rounded bg-muted p-2 text-[11px]">
+                {JSON.stringify(sideSummary, (_k, v: unknown) => (typeof v === 'number' ? Number(v.toFixed(2)) : v), 2)}
               </pre>
             )}
           </section>
