@@ -371,7 +371,7 @@ export default function UiPreviewPage() {
           {(['slouching', 'away', 'paused'] as PostureStatus[]).map((status) => (
             <Specimen key={status} caption={status}>
               <div className="w-fit overflow-hidden rounded-xl border-2 border-ink/30 shadow-[0_12px_28px_-12px_rgba(33,53,83,0.45)]">
-                <WorkWidget status={status} nextBreakMs={4 * 60_000 + 5_000} />
+                <WorkWidget status={status} nextBreakMs={4 * 60_000 + 5_000} onPauseToggle={() => {}} />
               </div>
             </Specimen>
           ))}
@@ -395,6 +395,7 @@ export default function UiPreviewPage() {
                   camera={<MockFeed pose={s.pose} />}
                   cameraOn
                   onCameraToggle={() => {}}
+                  onPauseToggle={() => {}}
                   nudgeProgress={s.progress}
                 />
               </div>
@@ -412,6 +413,7 @@ export default function UiPreviewPage() {
                 camera={<MockFeed pose="tall" />}
                 cameraOn
                 onCameraToggle={() => {}}
+                onPauseToggle={() => {}}
                 nudgeProgress={0.3}
               />
             </div>
@@ -423,12 +425,22 @@ export default function UiPreviewPage() {
         <div className="flex flex-wrap gap-6">
           <Specimen caption="rebuilding">
             <div className="w-fit overflow-hidden rounded-xl border-2 border-ink/30">
-              <WorkWidget status="good" nextBreakMs={600_000} notice={{ kind: 'working', text: 'Tailoring your plan…' }} />
+              <WorkWidget
+                status="good"
+                nextBreakMs={600_000}
+                onPauseToggle={() => {}}
+                notice={{ kind: 'working', text: 'Tailoring your plan…' }}
+              />
             </div>
           </Specimen>
           <Specimen caption="updated (slouching ground)">
             <div className="w-fit overflow-hidden rounded-xl border-2 border-ink/30">
-              <WorkWidget status="slouching" nextBreakMs={600_000} notice={{ kind: 'done', text: 'Plan updated' }} />
+              <WorkWidget
+                status="slouching"
+                nextBreakMs={600_000}
+                onPauseToggle={() => {}}
+                notice={{ kind: 'done', text: 'Plan updated' }}
+              />
             </div>
           </Specimen>
         </div>

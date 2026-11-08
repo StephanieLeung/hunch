@@ -6,8 +6,8 @@
  *   ?voice=elevenlabs  VOICE_MODE     ElevenLabs TTS for the dynamic intro/summary (static lines are
  *                                    always the committed ElevenLabs clips; browser mode speaks the
  *                                    dynamic text with free speechSynthesis)
- *   ?pipcam=1          PIP_CAMERA     show the camera in the work-mode widget (it's hidden by
- *                                    default); the fallback if hidden detection ever stalls
+ *   ?pipcam=1          PIP_CAMERA     force the work-mode widget's camera on for this load (users can
+ *                                    also toggle it; camera-preference.ts remembers their choice)
  *
  * Read once at module load; the SPA keeps them for the rest of the session.
  *

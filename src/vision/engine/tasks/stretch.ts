@@ -18,7 +18,7 @@ import type { EngineFrame, FrameTask } from '../types'
 
 export interface StretchOptions {
   stretchId: VisionStretchId
-  /** Required for sided stretches (neck_tilt, side_reach); ignored for symmetric ones. */
+  /** Required for sided stretches (`sided: true` in the detector); ignored for symmetric ones. */
   side?: Side | null
   /** Hold stretches: ms to hold. Default 20 s. */
   holdMs?: number

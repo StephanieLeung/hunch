@@ -72,8 +72,10 @@ export function createWorkModeTask(
         lastMs = null
         return
       }
-      // Cap one frame's credit so a stalled loop doesn't count as minutes tracked.
-      const dt = lastMs === null ? 0 : Math.min(frame.timestampMs - lastMs, VISION.stretches.maxCreditGapMs)
+      // Cap one frame's credit so a stalled loop doesn't count as minutes tracked. The cap is the
+      // slouch detector's "still continuous" gap: work mode runs at ~7 fps or less, so the
+      // stretches' 250 ms hold cap would undercount normal frames.
+      const dt = lastMs === null ? 0 : Math.min(frame.timestampMs - lastMs, slouch.maxGapMs)
       lastMs = frame.timestampMs
       trackedMs += dt
       if (detector.state.slouching) slouchedMs += dt

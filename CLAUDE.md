@@ -265,16 +265,16 @@ Agreed conventions:
 
 ## Gemini
 
-Three calls per user session, all from `src/server/coach-routes.ts`, all structured JSON (`responseMimeType: "application/json"` + `responseSchema`):
+Three calls per user session, all from `src/server/coach-routes.ts`, all structured JSON (`responseMimeType: "application/json"` + `responseJsonSchema`):
 
 1. **Plan**: posture metrics summary (front drift summary from work mode + side-view CVA change, when available) + discomfort areas. Called twice per scan: at onboarding with the areas only (a starter plan), then from work mode with the drift →
    ```json
    {
-     "stretches": [{ "id": "neck_tilt", "reason": "string", "holdSeconds": 20, "sides": "both" }],
+     "stretches": [{ "id": "neck_tilt", "reason": "string", "holdSeconds": 20 }],
      "summary": "string"
    }
    ```
-   Put the stretch IDs in the schema as an `enum`. Still validate with zod server-side, and fall back to a default plan if the response is invalid or the call fails.
+   The server adds each stretch's `sides` (and reps) from `stretch-library.ts`. Put the stretch IDs in the schema as an `enum`. Still validate with zod server-side, and fall back to a default plan if the response is invalid or the call fails.
 2. **Session intro**: short, warm and personalized (1–2 sentences), then spoken.
 3. **Session summary**: completion stats + posture events → a short, encouraging recap, both spoken and shown.
 
@@ -282,13 +282,13 @@ All prompts live in `src/server/prompts.ts`.
 
 ## Voice
 
-- **Static lines** (stretch instructions, corrections, countdowns, nudges) live in `src/voice/voice-lines.json` with stable IDs.
+- **Static lines** (stretch announcements, sides, corrections, countdowns, nudges, session cues) live in `src/voice/voice-lines.json` with stable IDs.
 - `npm run voice:generate` (`scripts/generate-voice-lines.ts`) generates them via ElevenLabs into `public/audio/<id>.mp3`. **Commit the audio and `public/audio/manifest.json`.** It only generates lines that are new or whose text, voice or model changed (the manifest stores a hash of all three), so re-running is free. `-- --dry-run` shows the character cost first; `-- --force` regenerates everything.
 - **Dynamic lines** (intro, summary) are generated per session by `/api/coach/tts`, then played client-side.
 - `src/voice/player.ts` queues lines and never overlaps them:
   - `play(id)` always plays the committed clip `public/audio/<id>.mp3`, in every mode, because it's already paid for. If the clip is missing, it speaks the text with `speechSynthesis`.
   - `say(text)` uses `/api/coach/tts` only in `VOICE_MODE=elevenlabs`; otherwise, or if TTS is off or fails, it uses `speechSynthesis`.
-  - Pass `{ ifIdle: true }` for corrections, so a stale one is dropped instead of queued.
+  - Pass `{ ifIdle: true }` for corrections, so a stale one is dropped instead of queued, and `{ interrupt: true }` for the countdown, which cuts off whatever is playing.
   - The TTS call is injected (`fetchTts: coachApi.tts`), so `src/voice/` stays DeepSpace-free.
 - A test checks that every line has a generated clip and every vision correction ID has a line.
 

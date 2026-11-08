@@ -3,7 +3,7 @@
  *
  * Configure who pays for each integration's API calls.
  *
- * - 'developer': The app owner pays (default).
+ * - 'developer': The app owner pays.
  * - 'user': The calling user pays.
  *
  * Every integration requires a signed-in caller. Set `anonymous: true` on a

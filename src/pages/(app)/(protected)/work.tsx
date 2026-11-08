@@ -193,8 +193,14 @@ function WorkMode({ baseline, profile }: { baseline: Baseline; profile: ProfileD
     work.snooze()
   }
 
+  async function resume() {
+    setError(null)
+    // The camera can fail to come back (e.g. a video call took it meanwhile): say so.
+    if (!(await work.resume()) && engine.error) setError(`Couldn't restart the camera: ${engine.error.message}`)
+  }
+
   const active = work.phase === 'starting' || work.phase === 'running' || work.phase === 'paused'
-  const togglePause = () => (work.phase === 'paused' ? void work.resume() : work.pause())
+  const togglePause = () => (work.phase === 'paused' ? void resume() : work.pause())
 
   const widget = (
     <WidgetWithCamera engine={engine} fill={!!pip.window} cameraOn={cameraOn}>
@@ -203,7 +209,8 @@ function WorkMode({ baseline, profile }: { baseline: Baseline; profile: ProfileD
         status={work.status}
         nextBreakMs={work.nextBreakMs}
         breakDue={work.breakDue}
-        onPauseToggle={togglePause}
+        // Nothing to pause or resume while the camera is still starting.
+        onPauseToggle={work.phase === 'starting' ? undefined : togglePause}
         onStop={stop}
         onStartBreak={startBreak}
         onSnooze={snooze}
@@ -313,9 +320,12 @@ function WorkMode({ baseline, profile }: { baseline: Baseline; profile: ProfileD
             <Button variant="outline" onClick={togglePause} disabled={work.phase === 'starting'}>
               {work.phase === 'paused' ? 'Resume' : 'Pause'}
             </Button>
-            <Button onClick={startBreak} disabled={work.phase === 'starting'}>
-              Stretch now
-            </Button>
+            {/* When the break is due, the banner's "Start stretching" is the one pink button. */}
+            {!work.breakDue && (
+              <Button onClick={startBreak} disabled={work.phase === 'starting'}>
+                Stretch now
+              </Button>
+            )}
           </div>
 
           {DEBUG_OVERLAY && (

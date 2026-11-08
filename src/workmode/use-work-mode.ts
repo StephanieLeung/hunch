@@ -89,6 +89,12 @@ interface Readout {
 
 const INITIAL: Readout = { slouching: false, away: false, nextBreakMs: WORK_MODE.breakEveryMs, nudges: 0, trackedMs: 0 }
 
+/** By value: the profile record (and so its baseline object) is replaced on every save or reconnect. */
+function sameBaseline(a: Baseline, b: Baseline): boolean {
+  const keys = Object.keys(b) as (keyof Baseline)[]
+  return keys.length === Object.keys(a).length && keys.every((k) => a[k] === b[k])
+}
+
 export function useWorkMode({ vision, baseline, voice, onBreakDue }: UseWorkModeOptions): UseWorkMode {
   const { engine, start: cameraOn, stop: cameraOff } = vision
   const [phase, setPhaseState] = useState<WorkPhase>('idle')
@@ -155,7 +161,9 @@ export function useWorkMode({ vision, baseline, voice, onBreakDue }: UseWorkMode
     if (engine.status !== 'running') return false
     stillSlouchedRef.current = false
     lastSeenRef.current = performance.now()
-    if (driftRef.current?.baseline !== baseline) driftRef.current = createDriftAccumulator(baseline)
+    if (!driftRef.current || !sameBaseline(driftRef.current.baseline, baseline)) {
+      driftRef.current = createDriftAccumulator(baseline)
+    }
     taskRef.current = engine.startWorkMode(baseline, { drift: driftRef.current })
     return true
   }, [baseline, cameraOn, engine])

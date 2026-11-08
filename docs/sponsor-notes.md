@@ -7,7 +7,7 @@ Raw material for the sponsor writeups. Add to it as things happen: what each too
 - **What it does:** three calls per user session, all server-side from the worker with our own key: the personalized **stretch plan**, the spoken **session intro** and the spoken **session summary** (`src/server/coach-routes.ts`).
 - **Model:** `gemini-3.8-flash` via `generateContent`, `thinkingLevel: low` (`src/server/gemini.ts`).
 - **Structured output keeps it honest:** `responseMimeType: application/json` + `responseJsonSchema`. The stretch IDs are an `enum` of only the stretches the camera can coach right now (8 of our 9; one was switched off when its detection proved unreliable), and the plan is 3–4 items, so Gemini still chooses but can't pick a stretch we can't coach. The server still re-validates every response with zod.
-- **Numbers in, never video:** the prompt gets only the drift summary (how far the user's posture moved from their own upright baseline), the side-view angle change and the discomfort areas they ticked. No frames or images ever leave the browser.
+- **Numbers in, never video:** the prompt gets only the drift summary (how far the user's posture moved from their own upright baseline) and the discomfort areas they ticked. No frames or images ever leave the browser.
 - **Never dead-ends a demo:** if the key is missing, the call fails or the output is invalid, the route returns a built-in plan/intro/summary and says why (`source: 'fallback'`, `fallbackReason`).
 - **Prompt guardrails:** no diagnoses or medical claims. A stretch's reason may only name an area that stretch actually helps. If no enabled stretch covers an area the user reports, the prompt says so and Gemini suggests a desk-setup tip instead.
 
@@ -15,9 +15,9 @@ Raw material for the sponsor writeups. Add to it as things happen: what each too
 
 - **What it does:** the voice coach for all guidance, corrections and nudges.
 - **Model:** `eleven_flash_v2_5`, MP3 44.1 kHz (`src/server/elevenlabs.ts`).
-- **Static lines are pre-generated** (`npm run voice:generate`) into `public/audio/` and committed: nudges, countdowns, session cues. A manifest stores a hash of (text, voice, model, voice settings) per line, so re-running only pays for lines that changed.
+- **Static lines are pre-generated** (`npm run voice:generate`) into `public/audio/` and committed: stretch announcements, nudges, corrections, countdowns, session cues. A manifest stores a hash of (text, voice, model, voice settings) per line, so re-running only pays for lines that changed.
 - **Dynamic lines** (the Gemini-written intro and summary) go through `/api/coach/tts`: signed-in users only, capped at 600 characters, and the app falls back to the browser's free voice if TTS isn't configured.
-- **Guided session:** the coach reads each stretch's name and instruction. Form corrections ("Keep your shoulders down and level…"), "Hold it there" and a 3-2-1 countdown are pre-generated clips, triggered by the camera's form checks. The Gemini intro and recap are spoken through ElevenLabs TTS.
+- **Guided session:** the coach announces each stretch (name, instruction, which side first). That, the form corrections ("Keep your shoulders down and level…", triggered by the camera's form checks), "Hold it there" and a 3-2-1 countdown are all pre-generated clips. The Gemini intro and recap are spoken through ElevenLabs TTS.
 - **Work mode:** the slouch nudges ("Quick posture check…") and the stretch-break reminder are ElevenLabs clips. They play from a floating Picture-in-Picture widget while you work in other apps. One queue means two lines never talk over each other.
 
 ## DeepSpace

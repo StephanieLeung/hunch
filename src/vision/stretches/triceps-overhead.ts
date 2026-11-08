@@ -12,7 +12,7 @@
  */
 
 import { VISION } from '../config'
-import { dist } from '../metrics'
+import { dist, LM } from '../metrics'
 import { correction, earLevel, estimate, headCenter, otherSide, pt, SIDE_LANDMARKS, unit } from './geometry'
 import type { StretchDetector } from './types'
 
@@ -23,7 +23,7 @@ const C = {
   holdElbow: correction('triceps_overhead', 'hold_elbow'),
 }
 
-const INDEX_TIP = { left: 19, right: 20 } as const
+const INDEX_TIP = { left: LM.leftIndex, right: LM.rightIndex } as const
 
 export const tricepsOverhead: StretchDetector = {
   id: 'triceps_overhead',

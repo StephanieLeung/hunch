@@ -191,4 +191,21 @@ describe('safety cap', () => {
     // The second line never finishes either, so it gets cut off too.
     expect(fake.log.slice(0, 3)).toEqual(['play /audio/nudge.slouch.mp3', 'cancel', 'play /audio/break.reminder.mp3'])
   })
+
+  it("drops a cut-off line whose TTS answers later, so it never talks over the next one", async () => {
+    const fake = fakeBackend()
+    let deliver: (blob: Blob | null) => void = () => {}
+    const fetchTts = () =>
+      new Promise<Blob | null>((resolve) => {
+        deliver = resolve
+      })
+    const voice = createVoicePlayer({ mode: 'elevenlabs', backend: fake.backend, fetchTts, maxLineMs: 20 })
+    void voice.say('x') // cap: max(20 ms, 1 char × 100 ms)
+    void voice.play('nudge.slouch')
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    expect(fake.log.slice(0, 2)).toEqual(['cancel', 'play /audio/nudge.slouch.mp3'])
+    deliver(null) // the TTS fetch fails late: the old line must not fall back to speaking now
+    await flush()
+    expect(fake.log).not.toContain('speak x')
+  })
 })

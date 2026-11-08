@@ -54,8 +54,10 @@ export function registerActionRoutes(app: Hono<AppContext>, resolveAuth: Resolve
     // The name is a decoded path segment, so it is quoted, never interpolated raw.
     console.info(`[action] ${JSON.stringify(c.req.param('name'))} caller=${auth.userId}`)
     const name = c.req.param('name')
+    // Own keys only: `actions.constructor` is `Object`, which would hand the
+    // whole context (env, secrets included) back as the response.
+    if (!Object.hasOwn(actions, name)) return c.json({ error: 'Action not found' }, 404)
     const action = actions[name]
-    if (!action) return c.json({ error: 'Action not found' }, 404)
     const params = await c.req.json<Record<string, unknown>>()
     const tools = createActionTools(c.env, auth.userId, callerJwt)
     const result = await action({ userId: auth.userId, params, tools, env: c.env, callerJwt })
@@ -88,7 +90,11 @@ function createActionTools(env: Env, userId: string, callerJwt: string): ActionT
 
   async function callIntegration<T>(endpoint: string, data?: unknown): Promise<ActionResult<T>> {
     const integrationName = endpoint.split('/')[0]
-    const billingMode = integrations[integrationName]?.billing ?? 'developer'
+    // Same allowlist as the /api/integrations proxy (http-routes.ts).
+    if (!Object.hasOwn(integrations, integrationName)) {
+      return { success: false, error: 'Unknown integration', status: 404 }
+    }
+    const billingMode = integrations[integrationName].billing
 
     // The api-worker bills the JWT subject: owner for developer mode, caller
     // for user mode. It does not accept a client-supplied billing override.

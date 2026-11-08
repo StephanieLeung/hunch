@@ -144,6 +144,8 @@ function Session({ plan, planPersonalized, baseline, areas, sessionNumber }: Ses
   const cueRef = useRef({ wasInPosition: false, corrected: false, countdown: null as number | null })
   /** Metrics collected during the settle phase (null otherwise): the session's rest reference. */
   const restSamplesRef = useRef<PostureMetrics[] | null>(null)
+  /** Ends the settle wait at once when the user ends the session there. */
+  const endSettleRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
     saverRef.current = saver
@@ -168,6 +170,15 @@ function Session({ plan, planPersonalized, baseline, areas, sessionNumber }: Ses
     setPhaseState(next)
   }
 
+  /**
+   * Back to the start screen (camera failed, or ended during settle). Unpin the plan: the next
+   * Start runs (and its closures see) the newest one, e.g. a work-mode rebuild that landed meanwhile.
+   */
+  function backToReady() {
+    setStartedPlan(null)
+    setPhase('ready')
+  }
+
   // ~10×/s: the running stretch's state for the ring, rep counter and in-position pill.
   const live = useVisionSnapshot(engine, () => {
     const s = engine.active.stretch
@@ -185,6 +196,9 @@ function Session({ plan, planPersonalized, baseline, areas, sessionNumber }: Ses
       cue.corrected = true
       setCorrection(VOICE_LINES[e.correctionId] ?? null)
       void voice.play(e.correctionId, { ifIdle: true })
+    } else if (e.type === 'rep') {
+      // Rep stretches never emit in_position: a good rep is what clears the caption.
+      setCorrection(null)
     } else if (e.type === 'in_position') {
       setCorrection(null)
       if (step.kind === 'hold' && (!cue.wasInPosition || cue.corrected)) {
@@ -232,7 +246,7 @@ function Session({ plan, planPersonalized, baseline, areas, sessionNumber }: Ses
     const [introText] = await Promise.all([intro, vision.start()])
     if (!mountedRef.current || endedRef.current) return
     if (engine.status !== 'running') {
-      setPhase('ready')
+      backToReady()
       setError(engine.error ? `Couldn't start the camera: ${engine.error.message}` : "We couldn't start the camera.")
       return
     }
@@ -242,12 +256,22 @@ function Session({ plan, planPersonalized, baseline, areas, sessionNumber }: Ses
     // side since then would throw off checks that compare positions (shrug height, side lean).
     restSamplesRef.current = []
     setPhase('settle')
-    await Promise.all([introText ? voice.say(introText) : null, wait(SETTLE_MIN_MS)])
+    const ended = new Promise<void>((resolve) => {
+      endSettleRef.current = resolve
+    })
+    await Promise.race([Promise.all([introText ? voice.say(introText) : null, wait(SETTLE_MIN_MS)]), ended])
+    endSettleRef.current = null
     const rest = baselineFromSamples(restSamplesRef.current, VISION.stretches.restSamples) ?? baseline
     restSamplesRef.current = null
     if (!mountedRef.current) return
+    if (endedRef.current) {
+      // Ended before the first stretch: nothing to save or recap, so back to the start screen.
+      vision.stop()
+      backToReady()
+      return
+    }
 
-    if (!endedRef.current) setPhase('stretching')
+    setPhase('stretching')
     await runSteps(rest)
     if (mountedRef.current) await finish(startedAt, abort.signal)
   }
@@ -326,6 +350,7 @@ function Session({ plan, planPersonalized, baseline, areas, sessionNumber }: Ses
     endedRef.current = true
     voice.stop()
     handleRef.current?.cancel()
+    endSettleRef.current?.()
   }
 
   if (phase === 'summary' && finished) {

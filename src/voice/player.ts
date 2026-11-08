@@ -1,10 +1,11 @@
 /**
  * The voice coach's player: one queue, never two lines at once.
  *
- * - Static lines (nudges, corrections, countdowns; ids in voice-lines.json) play
- *   the pre-generated ElevenLabs clips in public/audio/<id>.mp3. They're
- *   committed and free to play, so this happens in every VOICE_MODE. If a clip
- *   is missing or won't play, the browser voice speaks the same text.
+ * - Static lines (stretch announcements, nudges, corrections, countdowns; ids in
+ *   voice-lines.json) play the pre-generated ElevenLabs clips in
+ *   public/audio/<id>.mp3. They're committed and free to play, so this happens
+ *   in every VOICE_MODE. If a clip is missing or won't play, the browser voice
+ *   speaks the same text.
  * - Dynamic text (the Gemini intro and summary) uses ElevenLabs TTS only in
  *   VOICE_MODE=elevenlabs, because each call costs characters. Otherwise, or if
  *   TTS isn't configured or fails, the free browser voice speaks it.
@@ -26,8 +27,11 @@ import voiceLines from './voice-lines.json'
 /** id → spoken text, for every static line. */
 export const VOICE_LINES: Readonly<Record<string, string>> = voiceLines
 
-/** A line that takes longer than this is cut off, so a stalled clip can't block the nudges behind it. */
+/** A line that takes longer than this is cut off, so a stalled clip can't block the nudges behind it (long say() text gets more). */
 export const MAX_LINE_MS = 20_000
+
+/** say() gets at least this much time per character (slower than any voice, plus the TTS fetch). */
+const SAY_MS_PER_CHAR = 100
 
 /** Where sound actually comes from. Swapped for a fake in tests. */
 export interface VoiceBackend {
@@ -72,6 +76,8 @@ export interface VoicePlayer {
 
 interface Job {
   run(isStale: () => boolean): Promise<void>
+  /** Cut the line off after this long. */
+  maxMs: number
   done(): void
 }
 
@@ -125,14 +131,20 @@ export function createVoicePlayer({
     await backend.speak(text)
   }
 
-  /** Ends the line after maxLineMs even if the backend never reports back. */
-  function capped(line: Promise<void>): Promise<void> {
+  /**
+   * Ends the line after its cap even if the backend never reports back. A line that was cut off
+   * counts as stale, so a TTS fetch that answers later doesn't start talking over the next line.
+   */
+  function capped(job: Job, isStale: () => boolean): Promise<void> {
+    let cutOff = false
     let timer: ReturnType<typeof setTimeout> | undefined
+    const line = job.run(() => cutOff || isStale())
     const cap = new Promise<void>((resolve) => {
       timer = setTimeout(() => {
+        cutOff = true
         backend.cancel()
         resolve()
-      }, maxLineMs)
+      }, job.maxMs)
     })
     return Promise.race([line, cap]).finally(() => clearTimeout(timer))
   }
@@ -144,7 +156,7 @@ export function createVoicePlayer({
       current = job
       const gen = generation
       try {
-        await capped(job.run(() => gen !== generation))
+        await capped(job, () => gen !== generation)
       } catch (err) {
         console.warn('[voice] line failed', err)
       }
@@ -159,18 +171,20 @@ export function createVoicePlayer({
     backend.cancel()
   }
 
-  function enqueue(run: Job['run'], options?: PlayOptions): Promise<void> {
+  function enqueue(run: Job['run'], maxMs: number, options?: PlayOptions): Promise<void> {
     if (options?.ifIdle && (current || queue.length)) return Promise.resolve()
     if (options?.interrupt) stop()
     return new Promise<void>((resolve) => {
-      queue.push({ run, done: resolve })
+      queue.push({ run, maxMs, done: resolve })
       void pump()
     })
   }
 
   return {
-    play: (id, options) => enqueue((isStale) => playStatic(id, isStale), options),
-    say: (text, options) => enqueue((isStale) => playDynamic(text, isStale), options),
+    play: (id, options) => enqueue((isStale) => playStatic(id, isStale), maxLineMs, options),
+    // Dynamic text can run long (a 50-word recap is ~20 s spoken, after the TTS fetch).
+    say: (text, options) =>
+      enqueue((isStale) => playDynamic(text, isStale), Math.max(maxLineMs, text.length * SAY_MS_PER_CHAR), options),
     stop,
     get busy() {
       return current !== null || queue.length > 0

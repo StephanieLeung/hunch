@@ -139,7 +139,8 @@ export function createVisionEngine({
       const task = slots[slot]
       if (!task) continue
       if (!task.finished) task.process(frame)
-      if (task.finished) {
+      // Unless a listener inside process() already put a new task in this slot.
+      if (task.finished && slots[slot] === task) {
         slots[slot] = null
         anyFinished = true
       }

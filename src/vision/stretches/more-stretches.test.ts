@@ -69,7 +69,7 @@ describe('neck_rotation', () => {
 
   it('still reads the turn when the far ear is hidden (uses its estimate)', () => {
     const f = frame({ noseDx: 0.05 }, (lms) => {
-      lms[LM.rightEar] = { ...lms[LM.rightEar], visibility: 0.1 }
+      lms[LM.leftEar] = { ...lms[LM.leftEar], visibility: 0.1 } // turning left hides the left ear
     })
     expect(s.check(f, 'left').inPosition).toBe(true)
   })

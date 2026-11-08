@@ -11,6 +11,7 @@ export interface WorkWidgetProps {
   nextBreakMs: number
   /** The break is due: the bottom bar offers Start / Later instead of Pause / Stop. */
   breakDue?: boolean
+  /** Leave it out to show Pause / Resume disabled (e.g. while the camera is starting). */
   onPauseToggle?: () => void
   onStop?: () => void
   onStartBreak?: () => void
@@ -61,7 +62,7 @@ const u = (n: number) => `calc(var(--u) * ${n})`
 const SCALE: CSSProperties = { ['--u' as string]: 'min(calc(100cqw / 320), calc(100cqh / 180))' }
 
 const BUTTON =
-  'inline-flex shrink-0 items-center rounded-full border-2 border-ink bg-card font-semibold text-ink outline-none transition-colors hover:bg-sky-field focus-visible:ring-[3px] focus-visible:ring-ink/45'
+  'inline-flex shrink-0 items-center rounded-full border-2 border-ink bg-card font-semibold text-ink outline-none transition-colors hover:bg-sky-field focus-visible:ring-[3px] focus-visible:ring-ink/45 disabled:pointer-events-none disabled:opacity-50'
 const buttonSize: CSSProperties = { height: u(32), gap: u(6), paddingInline: u(12), fontSize: u(12) }
 const icon = (n: number): CSSProperties => ({ width: u(n), height: u(n) })
 
@@ -215,7 +216,7 @@ export function WorkWidget({
                   {cameraOn ? <VideoOff style={icon(14)} aria-hidden /> : <Video style={icon(14)} aria-hidden />}
                 </button>
               )}
-              <button type="button" className={BUTTON} style={buttonSize} onClick={onPauseToggle}>
+              <button type="button" className={BUTTON} style={buttonSize} onClick={onPauseToggle} disabled={!onPauseToggle}>
                 {paused ? (
                   <Play className="fill-current" style={icon(14)} aria-hidden />
                 ) : (

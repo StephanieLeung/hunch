@@ -51,7 +51,6 @@ export const VISION = {
     minSamples: 20,
   },
 
-
   slouch: {
     /** Per-metric thresholds vs baseline. Set enabled:false to drop a noisy metric. */
     metrics: {

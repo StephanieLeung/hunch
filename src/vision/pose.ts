@@ -47,7 +47,15 @@ export function loadPoseLandmarker(): Promise<LoadedLandmarker> {
   return landmarkerPromise
 }
 
-export async function startCamera(video: HTMLVideoElement): Promise<MediaStream> {
+/**
+ * Opens the webcam onto `video`. `isCurrent` is checked once the camera opens: a start that was
+ * cancelled meanwhile (a newer start may own the video by now) turns its camera off, leaves the
+ * video alone and resolves null.
+ */
+export async function startCamera(
+  video: HTMLVideoElement,
+  isCurrent: () => boolean = () => true,
+): Promise<MediaStream | null> {
   const stream = await navigator.mediaDevices.getUserMedia({
     video: {
       width: { ideal: VISION.camera.width },
@@ -56,6 +64,10 @@ export async function startCamera(video: HTMLVideoElement): Promise<MediaStream>
     },
     audio: false,
   })
+  if (!isCurrent()) {
+    stopCamera(stream)
+    return null
+  }
   video.srcObject = stream
   video.muted = true
   video.playsInline = true
@@ -64,7 +76,9 @@ export async function startCamera(video: HTMLVideoElement): Promise<MediaStream>
   } catch (err) {
     // The caller never gets the stream on failure, so turn the camera back off here.
     stopCamera(stream)
-    video.srcObject = null
+    // Only if a newer start hasn't already put its own stream on the video (clearing it would
+    // abort that start's play() too).
+    if (video.srcObject === stream) video.srcObject = null
     throw err
   }
   return stream

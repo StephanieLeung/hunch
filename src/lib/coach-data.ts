@@ -8,7 +8,7 @@
  * updates the existing record, or creates it the first time.
  */
 
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { useMutations, useQuery, type RecordData } from 'deepspace'
 import type { PlanData } from '@/schemas/plan-schema'
 import type { ProfileData } from '@/schemas/profile-schema'
@@ -22,11 +22,24 @@ export interface OwnRecord<T> {
   record: RecordData<T> | null
 }
 
+type Status = OwnRecord<unknown>['status']
+
+/**
+ * A dropped socket (Wi-Fi blip, laptop sleep, redeploy) sets every live query back to 'loading'
+ * until it reconnects, keeping its records. Once the first load is done, report that as still
+ * 'ready': pages that wait out 'loading' must not unmount a running session or work mode.
+ */
+function useSettledStatus(status: Status): Status {
+  const [loaded, setLoaded] = useState(status === 'ready')
+  if (status === 'ready' && !loaded) setLoaded(true)
+  return status === 'loading' && loaded ? 'ready' : status
+}
+
 function useOwnRecord<T>(collection: string): OwnRecord<T> {
   // No client-side userId filter: read: 'own' makes the server add `userId = <caller>` to the
   // query itself (for admins too, see owner-only.ts), so this only ever returns the caller's row.
   const { records, status } = useQuery<T>(collection, { limit: 1 })
-  return { status, record: records[0] ?? null }
+  return { status: useSettledStatus(status), record: records[0] ?? null }
 }
 
 export const useProfile = () => useOwnRecord<ProfileData>('profile')
@@ -38,7 +51,7 @@ const SESSION_COUNT_LIMIT = 100
 /** How many stretch sessions the user has saved. */
 export function useSessionCount(): { status: OwnRecord<SessionData>['status']; count: number } {
   const { records, status } = useQuery<SessionData>('sessions', { limit: SESSION_COUNT_LIMIT })
-  return { status, count: records.length }
+  return { status: useSettledStatus(status), count: records.length }
 }
 
 export interface SaveSession {

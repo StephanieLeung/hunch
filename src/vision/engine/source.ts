@@ -93,11 +93,12 @@ export function createCameraSource({ driver = 'video' }: CameraSourceOptions = {
       const gen = generation
       startingGen = gen
       const attempt: Promise<FrameSourceInfo> = (async () => {
-        const camera = startCamera(getVideo())
+        const camera = startCamera(getVideo(), () => gen === generation)
         try {
           const [loaded, s] = await Promise.all([loadPoseLandmarker(), camera])
-          // stop() was called while the model loaded (e.g. the page unmounted): turn the camera back off.
-          if (gen !== generation) {
+          // stop() was called while the camera opened or the model loaded (e.g. the page
+          // unmounted): turn the camera back off. (`s` is null if it was cancelled before it opened.)
+          if (gen !== generation || !s) {
             stopCamera(s)
             // Only if a newer start() hasn't already put its own stream on the video.
             if (video && video.srcObject === s) video.srcObject = null
