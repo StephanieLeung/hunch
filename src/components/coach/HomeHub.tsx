@@ -14,7 +14,7 @@ const STAGES: { id: JourneyStage; label: string; pose: CatPose }[] = [
 const NEXT: Record<JourneyStage, { title: string; body: string }> = {
   scan: {
     title: 'Start with a posture scan',
-    body: 'About a minute: sit tall, then sit the way you normally do. Then turn sideways for a few seconds.',
+    body: 'About a minute: sit tall for a few seconds, then sit the way you normally do while you work.',
   },
   plan: { title: 'Your plan is ready', body: 'Three or four stretches picked for how you sit. Take a look before you start.' },
   work: {

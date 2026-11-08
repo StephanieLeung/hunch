@@ -76,7 +76,8 @@ src/
     calibration.ts       # baseline + drift summary, and the reusable upright → natural capture (createCapture)
     slouch.ts            # slouch detector (sustained-duration rule, cooldown, hysteresis)
     frame-stats.ts       # detection-rate / gap stats for the PiP background test on /debug
-    stretches/           # (todo) one file per stretch: isInPosition + corrections
+    stretches/           # one detector per stretch (check + corrections); runner.ts adds the hold timer,
+                         # debounce and reps; types.ts holds the library + experimental IDs
     events.ts            # VisionEvent type: the A↔B contract
     DebugOverlay.tsx
     test-helpers.ts      # synthetic landmark builders for unit tests
@@ -229,6 +230,12 @@ Each stretch defines: `id`, display name, instruction line, `isInPosition(landma
 | `chest_opener` | Hands behind head, elbows wide | both wrists near the ears, elbow distance > shoulder width × k |
 | `cross_body` | Cross-body shoulder stretch | one wrist crosses the body midline to the opposite shoulder |
 | `shoulder_shrug` | Shoulder shrugs (reps) | shoulder midpoint rises then falls vs baseline; count reps |
+| `neck_rotation` | Neck rotation (look over one shoulder) | head yaw (nose position between the ears) vs baseline; shoulders stay square |
+| `wrist_prayer` | Prayer wrist stretch | palms together, centred, lowered until the elbows open; elbows out, fingertips up |
+| `upper_back_round` | Upper-back round (hands clasped in front) | hands together at shoulder height; shoulders narrow and/or neck drops vs baseline |
+| `triceps_overhead` | Overhead triceps stretch | one elbow up beside the head, the other hand on it (or both hands behind the head) |
+
+`cross_body` is disabled (unreliable detection), so plans use the other eight. New stretches start in `EXPERIMENTAL_STRETCH_IDS` (`src/vision/stretches/types.ts`, testable on `/debug`) and get promoted with a library entry and a Cat pose.
 
 The hold timer only advances while `isInPosition` is true. Correction voice lines have a cooldown of ≥ 4s between lines.
 

@@ -5,7 +5,7 @@
 
 import type { DriftSummary } from '../vision/calibration'
 import { PLAN_STRETCHES, type IntroRequest, type PlanRequest, type SideChange, type SummaryRequest } from './coach-schemas'
-import { DISCOMFORT_AREA_LABELS, PLAN_STRETCH_IDS, STRETCHES, type DiscomfortArea } from './stretch-library'
+import { DISCOMFORT_AREA_LABELS, DISCOMFORT_AREAS, PLAN_STRETCH_IDS, STRETCHES, type DiscomfortArea } from './stretch-library'
 
 export interface Prompt {
   system: string
@@ -67,6 +67,9 @@ function describeSide(side: SideChange | undefined): string[] {
   return lines.length ? ['Side view (profile scan):', ...lines] : []
 }
 
+/** Discomfort areas no plan stretch helps (wrists, if wrist_prayer is ever switched off). */
+const UNCOVERED_AREAS = DISCOMFORT_AREAS.filter((a) => !PLAN_STRETCH_IDS.some((id) => STRETCHES[id].areas.includes(a)))
+
 /** Plan stretches only: Gemini never sees a disabled one. */
 function describeLibrary(): string[] {
   return PLAN_STRETCH_IDS.map((id) => {
@@ -87,7 +90,12 @@ export function buildPlanPrompt(req: PlanRequest): Prompt {
     '- summary: 1–2 friendly sentences about what you noticed and what the plan focuses on.',
     '- The numbers come from a webcam and are relative to the user’s own upright posture. Treat them as rough, never as a diagnosis.',
     '- You are not a doctor: no diagnoses, no medical claims, no promises to fix or cure anything.',
-    '- No stretch in the library targets the wrists. If the user reports wrist discomfort, don’t claim a stretch helps it; suggest keeping the keyboard and mouse at elbow height in the summary instead.',
+    '- Only say a stretch helps an area listed under "Helps" for it.',
+    ...(UNCOVERED_AREAS.length
+      ? [
+          `- No stretch in the library helps the ${listAreas(UNCOVERED_AREAS)}. If the user reports discomfort there, don’t claim a stretch helps it; suggest a desk-setup tip in the summary instead (for wrists: keyboard and mouse at elbow height).`,
+        ]
+      : []),
     '',
     'Stretch library:',
     ...describeLibrary(),

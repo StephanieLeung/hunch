@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { SummaryRequestSchema, type Plan } from '@/server/coach-schemas'
 import { PLAN_STRETCH_IDS, STRETCHES } from '@/server/stretch-library'
-import { STRETCH_DETECTORS, type StretchResult as RunResult } from '@/vision/engine'
-import { planToSteps, SESSION_DEMO, summarizeSession, type StepOutcome } from './session-steps'
+import { STRETCH_DETECTORS, type Baseline, type StretchResult as RunResult } from '@/vision/engine'
+import { computeMetrics } from '@/vision/metrics'
+import { makePose } from '@/vision/test-helpers'
+import { planToSteps, SESSION_DEMO, stretchBaseline, summarizeSession, type StepOutcome } from './session-steps'
 
 const PLAN: Plan = {
   summary: 'ok',
@@ -51,6 +53,23 @@ describe('planToSteps', () => {
       expect(STRETCH_DETECTORS[id].sided, id).toBe(STRETCHES[id].sides !== 'none')
       expect(STRETCH_DETECTORS[id].kind, id).toBe(STRETCHES[id].kind)
     }
+  })
+})
+
+describe('stretchBaseline', () => {
+  const full: Baseline = computeMetrics(makePose(), 4 / 3)!
+
+  it('keeps a baseline that has every metric', () => {
+    expect(stretchBaseline(full)).toBe(full)
+  })
+
+  it('drops one saved before a metric existed, so the stretch captures its own rest', () => {
+    const old: Partial<Baseline> = { ...full }
+    delete old.headYaw
+    expect(stretchBaseline(old as Baseline)).toBeNull()
+    expect(stretchBaseline({ ...full, neckRatio: Number.NaN })).toBeNull()
+    expect(stretchBaseline(null)).toBeNull()
+    expect(stretchBaseline(undefined)).toBeNull()
   })
 })
 

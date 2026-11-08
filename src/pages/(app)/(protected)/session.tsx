@@ -20,7 +20,14 @@ import { ScanFirst } from '@/components/ScanFirst'
 import { VOICE_MODE } from '@/config'
 import { coachApi, type SummaryRequest } from '@/lib/coach-api'
 import { useSaveSession, usePlan, useProfile, useSessionCount, type SaveSession } from '@/lib/coach-data'
-import { planToSteps, summarizeSession, type SessionNumbers, type SessionStep, type StepOutcome } from '@/lib/session-steps'
+import {
+  planToSteps,
+  stretchBaseline,
+  summarizeSession,
+  type SessionNumbers,
+  type SessionStep,
+  type StepOutcome,
+} from '@/lib/session-steps'
 import type { DiscomfortArea } from '@/server/stretch-library'
 import {
   useVisionEngine,
@@ -49,7 +56,7 @@ export default function SessionPage() {
   return (
     <Session
       plan={plan.record.data}
-      baseline={profile.record?.data.baseline ?? null}
+      baseline={stretchBaseline(profile.record?.data.baseline)}
       areas={profile.record?.data.discomfortAreas ?? []}
       sessionNumber={history.count + 1}
     />

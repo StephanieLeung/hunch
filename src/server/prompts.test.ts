@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildIntroPrompt, buildPlanPrompt, buildSummaryPrompt, formatDuration } from './prompts'
-import { DISABLED_STRETCH_IDS, PLAN_STRETCH_IDS } from './stretch-library'
+import { DISABLED_STRETCH_IDS, PLAN_STRETCH_IDS, STRETCHES } from './stretch-library'
 import { PLAN_REQUEST, SUMMARY_REQUEST } from './test-fixtures'
 
 describe('buildPlanPrompt', () => {
@@ -47,8 +47,11 @@ describe('buildPlanPrompt', () => {
     expect(p.user).toContain('Discomfort reported: upper back, wrists.')
   })
 
-  it('warns that no stretch targets the wrists', () => {
-    expect(system).toContain('No stretch in the library targets the wrists')
+  it('only lets a stretch claim the areas it helps, and flags areas no plan stretch covers', () => {
+    expect(system).toContain('Only say a stretch helps an area listed under "Helps"')
+    // Follows the library: a wrist warning only while no plan stretch helps the wrists.
+    const wristsCovered = PLAN_STRETCH_IDS.some((id) => STRETCHES[id].areas.includes('wrists'))
+    expect(system.includes('No stretch in the library helps the wrists')).toBe(!wristsCovered)
   })
 })
 

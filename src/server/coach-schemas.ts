@@ -29,7 +29,7 @@ export { TTS_MAX_CHARS }
 export const INTRO_MAX_CHARS = 400
 export const SUMMARY_MAX_CHARS = 600
 
-/** A plan has 3–4 stretches (4 can be coached while cross_body is off, so Gemini still chooses). */
+/** A plan has 3–4 stretches, picked from the enabled ones (PLAN_STRETCH_IDS). */
 export const PLAN_STRETCHES = { min: 3, max: 4 } as const
 
 // ---- Helpers ----------------------------------------------------------------

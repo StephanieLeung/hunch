@@ -5,7 +5,8 @@
  *
  * Why the video moves into this window: Chrome pauses rAF and throttles
  * timers in a hidden tab, but the PiP window stays visible, so a detection
- * loop driven by the video's own requestVideoFrameCallback keeps running.
+ * loop paced from it (the video's requestVideoFrameCallback, or this window's
+ * rAF in work mode, where the video sits hidden) keeps running.
  */
 
 interface DocumentPictureInPictureOptions {

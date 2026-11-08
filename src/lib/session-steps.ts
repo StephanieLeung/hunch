@@ -4,12 +4,14 @@
  * - planToSteps: the plan → one step per stretch side ("both" = left, then right).
  * - summarizeSession: each step's result → what /api/coach/summary and the
  *   sessions collection take (one entry per plan stretch, sides merged).
+ * - stretchBaseline: the saved scan baseline, if it's usable for stretches.
  */
 
 import { DEMO_MODE } from '@/config'
 import type { Plan, StretchResult as SummaryStretch } from '@/server/coach-schemas'
 import { STRETCHES, type StretchId } from '@/server/stretch-library'
-import type { Side, StretchResult as RunResult } from '@/vision/engine'
+import type { Baseline, Side, StretchResult as RunResult } from '@/vision/engine'
+import { METRIC_KEYS } from '@/vision/metrics'
 
 /** `?demo=1` shrinks holds and reps so a whole session fits in the demo. */
 export const SESSION_DEMO = { holdMs: 8_000, reps: 3 } as const
@@ -40,6 +42,17 @@ export function planToSteps(plan: Plan, { demo = DEMO_MODE }: { demo?: boolean }
       targetReps: demo ? Math.min(reps, SESSION_DEMO.reps) : reps,
     }))
   })
+}
+
+/**
+ * The saved scan baseline, if it has every metric this build measures; otherwise null, and each
+ * stretch captures its own rest reference from its first frames (as it does with no scan).
+ * A scan saved before a metric existed lacks it: neck rotation compares against headYaw, and
+ * against a missing value it would never count as in position.
+ */
+export function stretchBaseline(saved: Baseline | null | undefined): Baseline | null {
+  if (!saved) return null
+  return METRIC_KEYS.every((k) => Number.isFinite(saved[k])) ? saved : null
 }
 
 /** What happened in one step. `result` is null for a step the session never reached. */
