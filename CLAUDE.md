@@ -64,6 +64,10 @@ src/
   config.ts              # app flags (see below)
   constants.ts           # APP_NAME ("Hunch"): the display name lives here only
   vision/                # Stephanie
+    engine/              # THE entry point for pages: import from '@/vision/engine'. createVisionEngine()
+                         # (camera, pose, metrics) runs tasks: calibrate(), startWorkMode(), runStretch(),
+                         # emits VisionEvents; React: useVisionEngine, VisionView, useVisionEvents,
+                         # useVisionSnapshot. Usage walkthrough at the top of engine/engine.ts
     config.ts            # every threshold, EMA alpha, duration. No magic numbers elsewhere
     pose.ts              # MediaPipe setup + detection loop
     metrics.ts           # landmarks → metrics (pure functions)
@@ -81,6 +85,7 @@ src/
     player.ts            # (todo) queue, no overlap, VOICE_MODE switching
   workmode/              # PiP widget, timers, notifications
     pip.ts               # Document Picture-in-Picture window helper
+    vision-pip.ts        # popOutVision(engine): moves the engine's video into PiP (detection survives a hidden tab)
   components/coach/      # presentational coach UI (no DeepSpace imports, so it renders in PiP and /ui).
                          # Stretch data comes from server/stretch-library.ts, plan types from server/coach-schemas.ts
   pages/(app)/           # app pages (dynamic; providers mounted)
