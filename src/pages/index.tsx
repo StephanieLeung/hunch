@@ -125,8 +125,10 @@ export default function Landing() {
               A free posture coach in your browser. It notices when you slouch, nudges you gently, and a voice coach
               talks you through your stretches.
             </p>
-            <div className="animate-rise flex flex-wrap items-center gap-x-6 gap-y-3 lg:flex-row-reverse lg:pb-1" style={{ '--delay': '260ms' } as CSSProperties}>
-              <Link to="/scan" className={`${CTA} relative z-10 hover:-translate-y-0.5 hover:shadow-[0_12px_24px_-10px_rgba(33,53,83,0.6)]`}>
+            {/* z-10 sits on this row, not the button: the entrance animation makes the row its own
+                stacking layer, so a z-index inside it can't lift the button over the cat's tail. */}
+            <div className="relative z-10 animate-rise flex flex-wrap items-center gap-x-6 gap-y-3 lg:flex-row-reverse lg:pb-1" style={{ '--delay': '260ms' } as CSSProperties}>
+              <Link to="/scan" className={`${CTA} hover:-translate-y-0.5 hover:shadow-[0_12px_24px_-10px_rgba(33,53,83,0.6)]`}>
                 Start your posture scan
               </Link>
               <a
