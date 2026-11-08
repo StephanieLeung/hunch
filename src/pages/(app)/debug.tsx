@@ -102,6 +102,8 @@ export default function VisionDebugPage() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const stopLoopRef = useRef<(() => void) | null>(null)
+  /** False once the page unmounts, so an in-flight start() turns the camera back off. */
+  const mountedRef = useRef(false)
   const landmarkerRef = useRef<LoadedLandmarker | null>(null)
   /** The video + canvas container that moves into the PiP window, and its home in this page. */
   const stageRef = useRef<HTMLDivElement>(null)
@@ -132,7 +134,9 @@ export default function VisionDebugPage() {
   const [runs, setRuns] = useState<BackgroundRun[]>([])
 
   useEffect(() => {
+    mountedRef.current = true
     return () => {
+      mountedRef.current = false
       stopLoopRef.current?.()
       stopCamera(streamRef.current)
       currentPipWindow()?.close()
@@ -199,12 +203,15 @@ export default function VisionDebugPage() {
 
     const cap = captureRef.current
     if (cap) {
-      for (const ev of cap.update(raw, now)) {
+      // Smoothed, like the slouch detector: the thresholds were tuned on smoothed values.
+      for (const ev of cap.update(raw ? smoothed : null, now)) {
         if (ev.type === 'baseline') {
           applyBaseline(ev.baseline)
         } else if (ev.type === 'failed') {
           captureRef.current = null
-          setError(`Calibration failed: only ${ev.samples} usable frames. Make sure ears and shoulders are visible.`)
+          setError(
+            `Calibration failed: only ${ev.samples} usable frames while sitting ${ev.phase}. Make sure ears and shoulders are visible.`,
+          )
         } else {
           captureRef.current = null
           setDrift(ev.summary)
@@ -288,6 +295,11 @@ export default function VisionDebugPage() {
     const camera = startCamera(video)
     try {
       const [{ landmarker, delegate: d }, stream] = await Promise.all([loadPoseLandmarker(), camera])
+      // Left the page while the model loaded: the unmount cleanup already ran, so stop here.
+      if (!mountedRef.current) {
+        stopCamera(stream)
+        return
+      }
       streamRef.current = stream
       landmarkerRef.current = { landmarker, delegate: d }
       setDelegate(d)

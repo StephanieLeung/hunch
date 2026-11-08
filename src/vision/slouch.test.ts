@@ -24,6 +24,7 @@ const cfg: SlouchConfig = {
   cooldownMs: 15_000,
   recoverFraction: 0.8,
   recoverMs: 1_500,
+  maxGapMs: 2_000,
 }
 
 /** Feeds `metrics` at 10 Hz from `from` to `to` ms and collects events. */
@@ -123,6 +124,21 @@ describe('createSlouchDetector', () => {
     feed(d, bad, 0, 4_000)
     feed(d, good, 4_100, 4_100)
     expect(feed(d, bad, 4_200, 8_000)).toEqual([])
+  })
+
+  it('a long gap with no frames restarts the sustain timer', () => {
+    const d = createSlouchDetector(base, cfg)
+    feed(d, bad, 0, 3_000)
+    // Turned away for 3 s (> maxGapMs): no frames reach the detector.
+    expect(feed(d, bad, 6_000, 10_900)).toEqual([])
+    expect(feed(d, bad, 11_000, 11_000)).toEqual([{ t: 11_000, e: { type: 'slouch_start' } }])
+  })
+
+  it('a short dropout does not restart the sustain timer', () => {
+    const d = createSlouchDetector(base, cfg)
+    feed(d, bad, 0, 2_000)
+    // 1.5 s without frames (< maxGapMs), then still slouched.
+    expect(feed(d, bad, 3_500, 5_000)).toEqual([{ t: 5_000, e: { type: 'slouch_start' } }])
   })
 
   it('uses hysteresis: borderline posture does not end a slouch', () => {

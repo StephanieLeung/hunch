@@ -2,33 +2,19 @@
  * Shapes the coach UI renders. Kept free of DeepSpace and vision imports so
  * every component works in the Picture-in-Picture window and in /ui with
  * mock data.
+ *
+ * Stretch IDs, discomfort areas and the plan come from the server contract,
+ * so the UI can't drift from what /api/coach/plan returns:
+ *   - stretch-library.ts is plain data (no imports), safe to bundle;
+ *   - coach-schemas.ts is zod, so only its TYPES are re-exported here.
  */
 
-export const STRETCH_IDS = ['neck_tilt', 'side_reach', 'chest_opener', 'cross_body', 'shoulder_shrug'] as const
-export type StretchId = (typeof STRETCH_IDS)[number]
-
-/** Which sides a stretch runs on. `left` / `right` are always the USER's sides. */
-export type Sides = 'left' | 'right' | 'both' | 'none'
+export { DISCOMFORT_AREAS, STRETCH_IDS } from '@/server/stretch-library'
+export type { DiscomfortArea, StretchId, StretchSides as Sides } from '@/server/stretch-library'
+export type { Plan, PlanStretch } from '@/server/coach-schemas'
 
 /** One side of the body, from the user's point of view. */
 export type Side = 'left' | 'right'
-
-export interface PlanStretch {
-  id: StretchId
-  /** One line from Gemini on why this stretch is in the plan. */
-  reason: string
-  holdSeconds: number
-  sides: Sides
-}
-
-/** The plan as /api/coach/plan returns it. */
-export interface Plan {
-  stretches: PlanStretch[]
-  summary: string
-}
-
-export const DISCOMFORT_AREAS = ['neck', 'shoulders', 'upper_back', 'wrists'] as const
-export type DiscomfortArea = (typeof DISCOMFORT_AREAS)[number]
 
 export type OnboardingStepId = 'front' | 'side' | 'discomfort' | 'plan'
 export type StepStatus = 'done' | 'current' | 'upcoming' | 'skipped'

@@ -1,5 +1,5 @@
-/** Display name. "Posture Coach" is a working name: rename it here only. */
-export const APP_NAME = 'Posture Coach'
+/** Display name: the nav, page titles and SEO all read it from here. */
+export const APP_NAME = 'Hunch'
 
 /** Immutable app identity — data scope keys to this, so renames never
  *  strand your records.

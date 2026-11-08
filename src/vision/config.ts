@@ -37,6 +37,8 @@ export const VISION = {
    * smoothing behaves the same at 15 fps and 30 fps.
    */
   emaTimeConstantMs: 400,
+  /** If no frame arrives for emaTimeConstantMs × this, smoothing restarts from the next value. */
+  emaStaleFactor: 5,
 
   calibration: {
     /** "Sit up straight" capture → baseline. */
@@ -89,6 +91,12 @@ export const VISION = {
     /** While slouching, must be under threshold × recoverFraction for recoverMs to end it. */
     recoverFraction: 0.8,
     recoverMs: demo(3_000, 1_500),
+    /**
+     * A gap this long with no usable frame (turned to a side monitor, left the frame) breaks a
+     * "sustained" run, so timing starts over. Detection gaps in a 10-min PiP run peaked at
+     * 420 ms; a throttled tab gives ~1000 ms.
+     */
+    maxGapMs: 2_000,
   },
 
   debug: {

@@ -9,15 +9,8 @@ import type { PostureMetrics } from './metrics'
 
 export type Baseline = PostureMetrics
 
-export const SLOUCH_METRICS: readonly SlouchMetricKey[] = [
-  'neckRatio',
-  'headSizeRatio',
-  'shoulderTilt',
-  'headTilt',
-  'shoulderY',
-  'shoulderWidth',
-  'shoulderShrug',
-]
+/** Every metric in VISION.slouch.metrics, in config order, so a new metric can't be silently skipped. */
+export const SLOUCH_METRICS = Object.keys(VISION.slouch.metrics) as readonly SlouchMetricKey[]
 
 /** Metrics whose deviation is in degrees; the rest are fractions. */
 export const DEGREE_METRICS: readonly SlouchMetricKey[] = ['shoulderTilt', 'headTilt']
@@ -46,15 +39,23 @@ export function deviations(m: PostureMetrics, b: Baseline): Record<SlouchMetricK
   }
 }
 
-/** Enabled metrics whose deviation exceeds threshold × scale. */
+/** Enabled metrics whose deviation (from `deviations`) exceeds threshold × scale. */
+export function pastThreshold(
+  d: Record<SlouchMetricKey, number>,
+  cfg: SlouchConfig = VISION.slouch,
+  scale = 1,
+): SlouchMetricKey[] {
+  return SLOUCH_METRICS.filter((k) => cfg.metrics[k].enabled && d[k] > cfg.metrics[k].threshold * scale)
+}
+
+/** Enabled metrics whose deviation from baseline exceeds threshold × scale. */
 export function slouchReasons(
   m: PostureMetrics,
   b: Baseline,
   cfg: SlouchConfig = VISION.slouch,
   scale = 1,
 ): SlouchMetricKey[] {
-  const d = deviations(m, b)
-  return SLOUCH_METRICS.filter((k) => cfg.metrics[k].enabled && d[k] > cfg.metrics[k].threshold * scale)
+  return pastThreshold(deviations(m, b), cfg, scale)
 }
 
 export interface SlouchState {
@@ -81,17 +82,22 @@ export function createSlouchDetector(
   let goodSince: number | null = null
   let lastStartAt = -Infinity
   let reasons: SlouchMetricKey[] = []
-  let lastNow = 0
+  let lastUpdateMs: number | null = null
 
   return {
     update(m, now) {
-      lastNow = now
+      // Only frames with metrics reach here. After a long gap (turned away, out of frame) the
+      // posture in between is unknown, so a bad or good run can't count as sustained across it.
+      if (lastUpdateMs !== null && now - lastUpdateMs > cfg.maxGapMs) {
+        badSince = null
+        goodSince = null
+      }
+      lastUpdateMs = now
       const events: VisionEvent[] = []
-      reasons = slouchReasons(m, baseline, cfg)
+      const d = deviations(m, baseline)
+      reasons = pastThreshold(d, cfg)
       // Hysteresis: once slouching, posture must be clearly better to count as recovered.
-      const bad = slouching
-        ? slouchReasons(m, baseline, cfg, cfg.recoverFraction).length > 0
-        : reasons.length > 0
+      const bad = slouching ? pastThreshold(d, cfg, cfg.recoverFraction).length > 0 : reasons.length > 0
 
       if (bad) {
         goodSince = null
@@ -112,7 +118,11 @@ export function createSlouchDetector(
       return events
     },
     get state() {
-      return { slouching, reasons, badForMs: badSince === null ? 0 : lastNow - badSince }
+      return {
+        slouching,
+        reasons,
+        badForMs: badSince === null || lastUpdateMs === null ? 0 : lastUpdateMs - badSince,
+      }
     },
     reset() {
       slouching = false
@@ -120,6 +130,7 @@ export function createSlouchDetector(
       goodSince = null
       lastStartAt = -Infinity
       reasons = []
+      lastUpdateMs = null
     },
   }
 }

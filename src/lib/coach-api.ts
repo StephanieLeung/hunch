@@ -81,7 +81,7 @@ export const coachApi = {
   summary: (req: SummaryRequest, opts?: CallOptions) => postJson<TextResponse>('summary', req, opts),
 
   /**
-   * ElevenLabs audio (audio/mpeg) for `text` (max 600 chars).
+   * ElevenLabs audio (audio/mpeg) for `text` (max TTS_MAX_CHARS, 600; longer text gets a 400).
    * Resolves `null` when TTS isn't configured (503): speak it with the browser voice instead.
    */
   async tts(text: string, opts?: CallOptions): Promise<Blob | null> {
