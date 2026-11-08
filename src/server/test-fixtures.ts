@@ -10,7 +10,7 @@ export const FRONT: DriftSummary = {
     neckRatio: { meanDeviation: 0.15, maxDeviation: 0.3, fractionPast: 0.4 },
     headSizeRatio: { meanDeviation: 0.06, maxDeviation: 0.12, fractionPast: 0.2 },
     shoulderTilt: { meanDeviation: 2.4, maxDeviation: 6.1, fractionPast: 0.05 },
-    headTilt: { meanDeviation: -0.5, maxDeviation: 4, fractionPast: 0 },
+    headTilt: { meanDeviation: 0.5, maxDeviation: 4, fractionPast: 0 },
     shoulderY: { meanDeviation: 0.04, maxDeviation: 0.09, fractionPast: 0.25 },
     shoulderWidth: { meanDeviation: 0.01, maxDeviation: 0.03, fractionPast: 0 },
     shoulderShrug: { meanDeviation: 0.02, maxDeviation: 0.07, fractionPast: 0.1 },

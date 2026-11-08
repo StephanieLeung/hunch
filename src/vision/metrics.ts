@@ -42,9 +42,12 @@ export interface PostureMetrics {
   neckRatio: number
   /** ear-to-ear distance ÷ shoulder width. Rises as the head approaches the screen. */
   headSizeRatio: number
-  /** Shoulder line angle from horizontal, degrees. + = the image-right shoulder is lower. */
+  /**
+   * Shoulder line angle from horizontal, degrees. + = the image-right shoulder is lower, which
+   * is the user's LEFT on the unmirrored video (see events.ts for the side convention).
+   */
   shoulderTilt: number
-  /** Ear line angle from horizontal, degrees. + = the image-right ear is lower. */
+  /** Ear line angle from horizontal, degrees. + = the image-right ear (the user's left) is lower. */
   headTilt: number
   /**
    * Shoulder midpoint height in the frame (frame heights, grows downward). Rises when the

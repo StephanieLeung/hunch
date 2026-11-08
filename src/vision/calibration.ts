@@ -8,9 +8,9 @@
  * `createFrontCalibration` is the front-view version. Pure: time is passed in.
  */
 
-import { VISION, type SlouchMetricKey } from './config'
+import { VISION, type SlouchConfig, type SlouchMetricKey } from './config'
 import { mapMetrics, type PostureMetrics } from './metrics'
-import { deviations, SLOUCH_METRICS, slouchReasons, type Baseline } from './slouch'
+import { deviations, pastThreshold, SLOUCH_METRICS, type Baseline } from './slouch'
 
 export function median(xs: readonly number[]): number {
   if (xs.length === 0) return NaN
@@ -31,6 +31,7 @@ export function baselineFromSamples(
 export interface MetricDrift {
   /** Mean deviation from baseline (positive = worse). */
   meanDeviation: number
+  /** Largest deviation seen; 0 if the metric never got worse than baseline. */
   maxDeviation: number
   /** Fraction of samples past this metric's threshold. */
   fractionPast: number
@@ -43,25 +44,36 @@ export interface DriftSummary {
   metrics: Record<SlouchMetricKey, MetricDrift>
 }
 
-export function summarizeDrift(samples: readonly PostureMetrics[], baseline: Baseline): DriftSummary {
+/** Drift of the natural-sitting samples from the upright baseline (numbers only, for the plan). */
+export function summarizeDrift(
+  samples: readonly PostureMetrics[],
+  baseline: Baseline,
+  cfg: SlouchConfig = VISION.slouch,
+): DriftSummary {
   const n = samples.length
-  const metrics = Object.fromEntries(
-    SLOUCH_METRICS.map((k) => [k, { meanDeviation: 0, maxDeviation: 0, fractionPast: 0 }]),
-  ) as Record<SlouchMetricKey, MetricDrift>
+  const sum = mapByMetric(() => 0)
+  const max = mapByMetric(() => 0)
+  const past = mapByMetric(() => 0)
   let slouched = 0
 
   for (const s of samples) {
     const d = deviations(s, baseline)
-    const reasons = slouchReasons(s, baseline)
+    const reasons = pastThreshold(d, cfg)
     if (reasons.length) slouched++
     for (const k of SLOUCH_METRICS) {
-      metrics[k].meanDeviation += d[k] / n
-      metrics[k].maxDeviation = Math.max(metrics[k].maxDeviation, d[k])
-      if (reasons.includes(k)) metrics[k].fractionPast += 1 / n
+      sum[k] += d[k]
+      max[k] = Math.max(max[k], d[k])
     }
+    for (const k of reasons) past[k]++
   }
 
-  return { samples: n, slouchFraction: n ? slouched / n : 0, metrics }
+  const frac = (count: number) => (n ? count / n : 0)
+  const metrics = mapByMetric((k) => ({ meanDeviation: frac(sum[k]), maxDeviation: max[k], fractionPast: frac(past[k]) }))
+  return { samples: n, slouchFraction: frac(slouched), metrics }
+}
+
+function mapByMetric<V>(fn: (k: SlouchMetricKey) => V): Record<SlouchMetricKey, V> {
+  return Object.fromEntries(SLOUCH_METRICS.map((k) => [k, fn(k)])) as Record<SlouchMetricKey, V>
 }
 
 export type CapturePhase = 'upright' | 'natural'
@@ -73,15 +85,15 @@ export interface CaptureTiming {
   naturalMs: number
   /** Ignore samples at the start of each phase while the user settles. */
   settleMs: number
-  /** Fewest usable upright samples that make a trustworthy baseline. */
+  /** Fewest usable samples per phase: fewer can't make a trustworthy baseline or summary. */
   minSamples: number
 }
 
 export type CaptureEvent<B, S> =
   /** Upright phase finished; the natural phase starts now. */
   | { type: 'baseline'; baseline: B }
-  /** Too few usable upright samples (ears/shoulders not visible). The capture stops. */
-  | { type: 'failed'; samples: number }
+  /** Too few usable samples in `phase` (ears/shoulders not visible). The capture stops. */
+  | { type: 'failed'; phase: CapturePhase; samples: number }
   /** Natural phase finished. The capture stops. */
   | { type: 'done'; baseline: B; summary: S }
 
@@ -135,7 +147,7 @@ export function createCapture<T, B, S>({
         baseline = toBaseline(samples)
         if (baseline === null) {
           phase = 'failed'
-          return [{ type: 'failed', samples: samples.length }]
+          return [{ type: 'failed', phase: 'upright', samples: samples.length }]
         }
         phase = 'natural'
         phaseStart = now
@@ -143,6 +155,11 @@ export function createCapture<T, B, S>({
         return [{ type: 'baseline', baseline }]
       }
 
+      // A summary of (almost) no frames would tell the plan "never slouched".
+      if (samples.length < timing.minSamples) {
+        phase = 'failed'
+        return [{ type: 'failed', phase: 'natural', samples: samples.length }]
+      }
       phase = 'done'
       // baseline is always set once the natural phase has started.
       return baseline === null ? [] : [{ type: 'done', baseline, summary: summarize(samples, baseline) }]
@@ -157,7 +174,11 @@ export function createCapture<T, B, S>({
 
 export type FrontCalibration = Capture<PostureMetrics, Baseline, DriftSummary>
 
-/** Front view: upright → baseline (drives the slouch detector), natural → drift summary. */
+/**
+ * Front view: upright → baseline (drives the slouch detector), natural → drift summary.
+ * Feed it SMOOTHED metrics, the same values the slouch detector sees: the thresholds were
+ * tuned on smoothed data, and raw frame noise would inflate the summary's fractions.
+ */
 export function createFrontCalibration(timing: CaptureTiming = VISION.calibration): FrontCalibration {
   return createCapture({
     timing,

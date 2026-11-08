@@ -3,20 +3,18 @@
  * the only ones src/vision/stretches/ can detect. Gemini picks from these IDs
  * and never invents new ones (CLAUDE.md rule 6).
  *
- * Pure data with no DeepSpace or Hono imports: the client, src/vision and the
- * worker all import it.
+ * The single source for stretch names, instructions, sides and reps: the
+ * coach UI (src/components/coach) and the worker both import it. Plain data
+ * with no imports at all (not even zod; the schemas live in coach-schemas.ts),
+ * so it costs the client bundle nothing.
  */
-
-import { z } from 'zod'
 
 export const STRETCH_IDS = ['neck_tilt', 'side_reach', 'chest_opener', 'cross_body', 'shoulder_shrug'] as const
 export type StretchId = (typeof STRETCH_IDS)[number]
-export const StretchIdSchema = z.enum(STRETCH_IDS)
 
 /** Where the user says they feel discomfort (onboarding checkboxes). */
 export const DISCOMFORT_AREAS = ['neck', 'shoulders', 'upper_back', 'wrists'] as const
 export type DiscomfortArea = (typeof DISCOMFORT_AREAS)[number]
-export const DiscomfortAreaSchema = z.enum(DISCOMFORT_AREAS)
 
 export const DISCOMFORT_AREA_LABELS: Record<DiscomfortArea, string> = {
   neck: 'neck',
@@ -63,7 +61,7 @@ export const STRETCHES: Record<StretchId, StretchDef> = {
   neck_tilt: {
     id: 'neck_tilt',
     name: 'Neck side tilt',
-    instruction: 'Keep your shoulders down and slowly tilt your ear toward your shoulder.',
+    instruction: 'Let your ear drop toward your shoulder. Keep both shoulders low and relaxed.',
     kind: 'hold',
     holdSeconds: 20,
     sides: 'both',
@@ -72,8 +70,8 @@ export const STRETCHES: Record<StretchId, StretchDef> = {
   },
   side_reach: {
     id: 'side_reach',
-    name: 'Seated overhead side reach',
-    instruction: 'Reach one arm overhead and lean gently to the opposite side.',
+    name: 'Overhead side reach',
+    instruction: 'Reach one arm up and over your head, and lean gently the other way.',
     kind: 'hold',
     holdSeconds: 20,
     sides: 'both',
@@ -83,7 +81,7 @@ export const STRETCHES: Record<StretchId, StretchDef> = {
   chest_opener: {
     id: 'chest_opener',
     name: 'Chest opener',
-    instruction: 'Put your hands behind your head and open your elbows wide.',
+    instruction: 'Lace your hands behind your head and open your elbows out wide.',
     kind: 'hold',
     holdSeconds: 20,
     sides: 'none',
@@ -93,7 +91,7 @@ export const STRETCHES: Record<StretchId, StretchDef> = {
   cross_body: {
     id: 'cross_body',
     name: 'Cross-body shoulder stretch',
-    instruction: 'Bring one arm across your chest and hold it near the opposite shoulder.',
+    instruction: 'Bring one arm across your chest and hug it in with the other hand.',
     kind: 'hold',
     holdSeconds: 20,
     sides: 'both',
@@ -103,7 +101,7 @@ export const STRETCHES: Record<StretchId, StretchDef> = {
   shoulder_shrug: {
     id: 'shoulder_shrug',
     name: 'Shoulder shrugs',
-    instruction: 'Lift your shoulders up toward your ears, then let them drop.',
+    instruction: 'Lift your shoulders up to your ears, then let them drop all the way down.',
     kind: 'reps',
     holdSeconds: 20,
     reps: SHOULDER_SHRUG_REPS,

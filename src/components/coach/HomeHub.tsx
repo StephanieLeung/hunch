@@ -16,7 +16,7 @@ const NEXT: Record<JourneyStage, { title: string; body: string }> = {
     title: 'Start with a posture scan',
     body: 'About a minute: sit tall, then sit the way you normally do. Then turn sideways for a few seconds.',
   },
-  plan: { title: 'Your plan is ready', body: 'Five stretches picked for how you sit. Take a look before you start.' },
+  plan: { title: 'Your plan is ready', body: 'Four or five stretches picked for how you sit. Take a look before you start.' },
   work: {
     title: 'Start work mode',
     body: 'A tiny window sits on top of your work and nudges you gently when you slouch.',

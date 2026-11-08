@@ -20,7 +20,13 @@ describe('buildPlanPrompt', () => {
   })
 
   it('shows a better-than-baseline average as zero, not negative', () => {
-    expect(user).toContain('Head tilted to one side: 0.0° on average')
+    // Sitting closer than baseline makes the shoulders look WIDER: a negative "leaned back" deviation.
+    const front = PLAN_REQUEST.front!
+    const closer = {
+      ...PLAN_REQUEST,
+      front: { ...front, metrics: { ...front.metrics, shoulderWidth: { meanDeviation: -0.04, maxDeviation: 0, fractionPast: 0 } } },
+    }
+    expect(buildPlanPrompt(closer).user).toContain('Leaned back, away from the screen (shoulders looked narrower): 0% on average')
   })
 
   it('includes the side view and discomfort areas', () => {

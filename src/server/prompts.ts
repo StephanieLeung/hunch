@@ -4,7 +4,7 @@
  */
 
 import type { DriftSummary } from '../vision/calibration'
-import type { IntroRequest, PlanRequest, SideChange, SummaryRequest } from './coach-schemas'
+import { PLAN_STRETCHES, type IntroRequest, type PlanRequest, type SideChange, type SummaryRequest } from './coach-schemas'
 import { DISCOMFORT_AREA_LABELS, STRETCH_IDS, STRETCHES, type DiscomfortArea } from './stretch-library'
 
 export interface Prompt {
@@ -77,7 +77,7 @@ function describeLibrary(): string[] {
 
 export function buildPlanPrompt(req: PlanRequest): Prompt {
   const system = [
-    'You are a friendly posture coach in a desk-stretch app. From the user’s posture numbers and discomfort areas, choose 4 or 5 stretches for a short guided session.',
+    `You are a friendly posture coach in a desk-stretch app. From the user’s posture numbers and discomfort areas, choose ${PLAN_STRETCHES.min} or ${PLAN_STRETCHES.max} stretches for a short guided session.`,
     'Rules:',
     '- Use only stretch ids from the library below, each at most once. Never invent stretches.',
     '- Put the most relevant stretch first.',

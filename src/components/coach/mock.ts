@@ -3,6 +3,7 @@
  * Numbers are illustrative only, never a real user's measurements.
  */
 
+import { SHOULDER_SHRUG_REPS } from '@/server/stretch-library'
 import type { Plan } from './types'
 
 export const MOCK_PLAN: Plan = {
@@ -24,8 +25,9 @@ export const MOCK_PLAN: Plan = {
     {
       id: 'shoulder_shrug',
       reason: 'You said your shoulders get tense; a few shrugs release them.',
-      holdSeconds: 0,
+      holdSeconds: 20,
       sides: 'none',
+      reps: SHOULDER_SHRUG_REPS,
     },
     {
       id: 'cross_body',
