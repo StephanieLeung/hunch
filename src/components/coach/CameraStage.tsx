@@ -7,9 +7,9 @@ import { formatSeconds } from './format'
 export type CameraStatus = 'starting' | 'live' | 'capturing' | 'done' | 'failed' | 'blocked'
 
 export interface CameraStageProps {
-  /** The <video> (and skeleton <canvas>) to show. Mirrored by the stage, never by the caller. */
+  /** The <video> (and skeleton <canvas>) to show. */
   media?: ReactNode
-  /** Selfie mirror for the media slot. Overlays are never mirrored. */
+  /** Selfie mirror for the media slot; false for media that mirrors itself (the engine's view). Overlays are never mirrored. */
   mirrored?: boolean
   status: CameraStatus
   /** Big instruction while capturing, e.g. "Sit up straight". */
@@ -144,7 +144,7 @@ export function CameraStage({
             </span>
           }
           title="Got it"
-          body="That's all we needed from this view."
+          body="That's all we needed."
         />
       )}
     </div>

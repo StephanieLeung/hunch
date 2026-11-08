@@ -210,6 +210,8 @@ interface AccountState {
   ready: boolean
   /** A query failed, so it won't become ready. */
   errored: boolean
+  /** The guest snapshot (its rev) that was imported. The provider clears it once the pages show the account. */
+  importedRev: number | null
 }
 
 /**
@@ -252,6 +254,7 @@ function AccountData({ onChange }: { onChange: (state: AccountState | null) => v
   // import it once, as soon as the account is loaded and writable.
   const { success, warning } = useToast()
   const [importing, setImporting] = useState(() => hasGuestData(readGuest()))
+  const [importedRev, setImportedRev] = useState<number | null>(null)
   const importStarted = useRef(false)
   const loaded = profileStatus === 'ready' && planStatus === 'ready' && sessionsStatus === 'ready'
   useEffect(() => {
@@ -261,7 +264,7 @@ function AccountData({ onChange }: { onChange: (state: AccountState | null) => v
     const guest = readGuest()
     importGuest(guest, { profiles, plans, sessions, profileRecord, planRecord })
       .then((scanImported) => {
-        clearGuest(guest.rev)
+        setImportedRev(guest.rev)
         if (scanImported) success('Your plan is saved to your account', 'It now follows you to any device.')
       })
       .catch((err: unknown) => {
@@ -284,8 +287,8 @@ function AccountData({ onChange }: { onChange: (state: AccountState | null) => v
   )
   const errored = profileStatus === 'error' || planStatus === 'error' || sessionsStatus === 'error'
   const state = useMemo<AccountState>(
-    () => ({ data, ready: loaded && !importing, errored }),
-    [data, loaded, importing, errored],
+    () => ({ data, ready: loaded && !importing, errored, importedRev }),
+    [data, loaded, importing, errored, importedRev],
   )
 
   // The SDK's query and mutation hooks return memoized values, so `state` only changes when the
@@ -313,6 +316,13 @@ export function CoachDataProvider({ children }: { children: ReactNode }) {
   else if (wasGuest) value = guest
   else if (account?.errored) value = account.data
   else value = LOADING
+
+  // Forget the imported guest copy only once the pages show the account's data. Cleared any
+  // earlier, the render in between would hand an open work mode or session an empty profile.
+  const clearRev = account?.ready ? account.importedRev : null
+  useEffect(() => {
+    if (clearRev !== null) clearGuest(clearRev)
+  }, [clearRev])
 
   return (
     <CoachDataContext.Provider value={value}>

@@ -57,7 +57,7 @@ const MetricDriftSchema = z.object({
   fractionPast: fraction,
 })
 
-/** Front-view drift summary from createFrontCalibration(). tsc fails here if its shape changes. */
+/** Front-view drift summary from work mode (createDriftAccumulator). tsc fails here if its shape changes. */
 export const DriftSummarySchema = z.object({
   samples: z.number().int().min(0).max(1_000_000),
   slouchFraction: fraction,

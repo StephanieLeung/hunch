@@ -231,7 +231,7 @@ export default function Landing() {
                 <figcaption className="font-display text-xl leading-tight font-bold">Everything we save</figcaption>
                 <dl className="mt-3 flex flex-col divide-y divide-border font-display text-lg">
                   {[
-                    ['Head drop when relaxed', 'about 9%'],
+                    ['Head drop while you work', 'about 9%'],
                     ['Time spent slouching', '18%'],
                     ['Where it aches', 'neck, shoulders'],
                   ].map(([k, v]) => (

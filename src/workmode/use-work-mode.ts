@@ -15,6 +15,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PostureStatus } from '../components/coach/types'
+import { VISION } from '../vision/config'
 import {
   createDriftAccumulator,
   useVisionEvents,
@@ -136,12 +137,16 @@ export function useWorkMode({ vision, baseline, voice, onBreakDue }: UseWorkMode
   }, [])
 
   const read = useCallback(
-    (frameMs: number | null): Readout => ({
-      slouching: taskRef.current?.state.slouching ?? false,
-      away: frameMs !== null && frameMs - lastSeenRef.current > WORK_MODE.awayAfterMs,
-      nextBreakMs: timerRef.current?.remainingMs(Date.now()) ?? WORK_MODE.breakEveryMs,
-      ...totals(),
-    }),
+    (frameMs: number | null): Readout => {
+      const s = taskRef.current?.state
+      return {
+        // A sustained slouch inside the nudge cooldown is still a slouch: shown, just not spoken.
+        slouching: !!s && (s.slouching || s.badForMs >= VISION.slouch.sustainMs),
+        away: frameMs !== null && frameMs - lastSeenRef.current > WORK_MODE.awayAfterMs,
+        nextBreakMs: timerRef.current?.remainingMs(Date.now()) ?? WORK_MODE.breakEveryMs,
+        ...totals(),
+      }
+    },
     [totals],
   )
 

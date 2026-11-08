@@ -90,6 +90,8 @@ function WorkMode({ baseline, profile }: { baseline: Baseline; profile: ProfileD
       })
     },
   })
+  // Leaving the page another way (the nav) closes it too: clicked later, it would start a break from anywhere.
+  useEffect(() => () => closeNotification.current(), [])
 
   // Once enough work is tracked, rebuild the starter plan from how they actually sat.
   const personalized = usePersonalizePlan({ work, profile })
