@@ -20,6 +20,18 @@ colors:
   border: "#c9d9ea"
   input: "#a9bfd6"
   destructive: "#b42346"
+  ink: "#213553"
+  sky-field: "#cae1f5"
+  lilac-field: "#e7c9f5"
+  night-background: "#0f1a2b"
+  night-card: "#17253a"
+  night-ink: "#e2ebf6"
+  night-muted-foreground: "#a3b5cd"
+  night-sky-field: "#1c3658"
+  night-lilac-field: "#2e2750"
+  night-border: "#2b3f5e"
+  night-input: "#4a6489"
+  night-destructive: "#ff8099"
 typography:
   display:
     fontFamily: "'Baloo 2', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif"
@@ -137,13 +149,13 @@ components:
 
 A round butter-yellow cat models good posture and every stretch: when you sit tall, it sits tall; when you slouch, its ears droop and its head sinks. The whole system is built around that mirror. The world is the nwHacks pastels at page scale (pinned by the user): a sky-blue field, navy ink for every line and letter, flat gouache shapes outlined in navy, a plump rounded display face, and generous, pill-shaped radii. It is cutesy and warm, never gamified, clinical, or generic AI SaaS.
 
-Density is low and the type is big, because the first audience is a stranger at our laptop with two minutes. Colour carries meaning, so it is rationed: pink is the one thing to press, teal means you are sitting well (or a hold is done), gold appears only when a slouch has been sustained. Everything else is sky, butter, lilac, white and navy. The theme is light only: a bright venue table and daytime desks under office light.
+Density is low and the type is big, because the first audience is a stranger at our laptop with two minutes. Colour carries meaning, so it is rationed: pink is the one thing to press, teal means you are sitting well (or a hold is done), gold appears only when a slouch has been sustained. Everything else is sky, butter, lilac, white and navy. There are two themes, chosen by a Light / Dark / System toggle (default System): **Sky** (light), a bright venue table and daytime desks under office light, and **Night** (dark), the same world after hours, where the page goes deep navy, the ink turns to pale chalk and the pastel stickers keep glowing.
 
 Motion follows one authored moment per screen, eased out (cubic-bezier(0.16, 1, 0.3, 1)): the cat easing between poses, the landing's slouch-to-tall loop, the widget's background settling when status changes. Under reduced motion every animation snaps to its final frame, which is always the cat sitting tall.
 
 **Key Characteristics:**
 - One parametric cat (`Cat`) is the mascot, the stretch illustration and the status indicator, in every surface including the Picture-in-Picture widget.
-- Navy (#213553) outlines and ink everywhere; no black.
+- Navy (#213553) outlines and ink everywhere by day, pale chalk (#e2ebf6) at night; no black.
 - Flat colour fields and bordered cards; soft navy-alpha shadow only on the primary action and floating overlays.
 - Baloo 2 for display, titles and numerals; system UI for running text.
 - Pills for every action, chip and status; 1.5rem corners for cards.
@@ -165,13 +177,24 @@ Pastel fields under navy ink, with three colours rationed by meaning.
 
 ### Neutral
 - **Sky Field** (sky): the hero and closing section fields, the good-posture widget ground, the active nav pill, the resting hold-ring track, meta chips. Sky Deep (sky-deep) is the scrollbar thumb.
-- **Navy Ink** (navy): all text, outlines, focus rings (at 45% alpha), the solid privacy section, the divider band under the hero. Navy Deep (navy-deep) backs the camera frame before video arrives.
+- **Navy Ink** (navy, exposed as the flipping `ink` token for page ink): all text, outlines, focus rings (at 45% alpha), the solid privacy section, the divider band under the hero. Use `ink` on the page and `navy` only on stickers (see Night). Navy Deep (navy-deep) backs the camera frame before video arrives.
 - **Morning Paper** (background): the app ground; **White** (card) for cards and widget controls; **Mist** (secondary, muted) for secondary buttons and muted fields.
 - **Slate Ink** (muted-foreground): secondary copy, hints, paused numerals.
 - **Rain Border** (border) for resting card edges and dividers; **Steel Input** (input) for empty-state dashes, unchecked controls and the paused hold-ring track.
 - **Brick** (destructive): destructive actions only.
 
+### Night
+The dark theme flips only semantic tokens; the named palette (navy, sky, butter, pink, teal, gold, lilac, peach) is identical in both themes.
+- **Night Ground** (night-background #0f1a2b) and **Night Card** (night-card #17253a) replace Morning Paper and White.
+- **Chalk** (`ink`: navy by day, night-ink #e2ebf6 at night): text, outlines, focus rings and ink marks (progress lines, done dots) on the page. Camera frames soften to chalk at 70%.
+- **Night Sky** (`sky-field`: sky by day, #1c3658 at night) and **Dusk** (`lilac-field`: lilac by day, #2e2750 at night): the large fields (hero and closing sections, the next-step card, camera overlays, the widget's good-posture ground, ring tracks).
+- **Mist Ink** (night-muted-foreground #a3b5cd) for secondary copy, at least 5.8:1 on every night surface; **Night Border** and **Night Input** for edges; **Coral** (night-destructive) so destructive text stays legible.
+- Stickers do not change: the pink action, butter bubbles and tiles, teal and gold status, small sky and lilac chips, and the cat all keep their day colours and navy ink.
+- The landing's privacy band moves to Night Ground so the sections still alternate.
+
 ### Named Rules
+**Fields Flip, Stickers Glow.** At night, large areas go deep and small pastel things keep their colour. Anything sitting on a sticker (butter, pink, teal, gold, small sky or lilac chips) uses `navy`; anything sitting on the page, a card or a field uses `ink`. Never write `text-navy` on the page ground; never dim a sticker.
+
 **The One Pink Rule.** Pink fills exactly one action per view. The cat's own ears, cheeks and nose are pink because that is the cat, and the link underline uses pink as a hairline; neither counts as a second action.
 
 **The Earned Gold Rule.** Gold appears only for a sustained slouch. Never for warnings, highlights, ratings or decoration.
@@ -243,7 +266,12 @@ Plump, outlined pills that press down a pixel.
 - **Selected:** butter fill, navy border, navy check circle with a butter tick. Disabled at 60%.
 
 ### Navigation
-- 56px bar on the app ground with a Rain Border hairline; the small tall cat plus the app name in Baloo 2 as the home link. Links are semibold pills, Slate Ink at rest, navy on hover, sky pill when active. Signed out, the pink Sign in pill is the view's primary action. Below md, a toggle opens a stacked list.
+- 56px bar on the app ground with a Rain Border hairline; the small tall cat plus the app name in Baloo 2 as the home link. Links are semibold pills, Slate Ink at rest, navy on hover, sky pill when active. Signed out, the pink Sign in pill is the view's primary action. A round theme pill (sun, moon or monitor icon for the current choice) sits before the account pill and opens a Light / Dark / System menu; the landing header carries the same pill. Below md, a toggle opens a stacked list.
+
+### Theme controls
+- **Theme menu:** a 36px round pill on a card/60 ground with a hairline border, icon only (labelled "Theme: …" for screen readers), opening a radio menu that closes on select.
+- **Appearance (Settings):** three labelled pills (Light, Dark, System) in a mist track; the selected pill is a butter tile with a navy border, like every other selection. Native radios, so arrow keys move the choice.
+- The choice persists per browser (localStorage) and applies before first paint; the work widget follows it live.
 
 ### The Cat (signature)
 One parametric SVG with poses for tall, slouch, rest, away and every stretch, mirrored for the user's right side. Pose changes ease over 600ms on transform, path and position; `showLandmarks` adds teal joint dots outlined in navy. It faces the user like a mirror. It appears in the nav, as the stretch illustration, as the "Like this" guide over the camera, in empty and loading states, and as the widget's status.
@@ -269,7 +297,8 @@ A 14px-stroke ring: sky track with a teal arc while holding; dashed Steel Input 
 - **Do** end every animation on the cat sitting tall, and snap to it under reduced motion.
 
 ### Don't:
-- **Don't** use a dark theme; the world is light only.
+- **Don't** hard-code navy for text or outlines on the page; use `ink` so it turns to chalk at night.
+- **Don't** dim, desaturate or swap the sticker colours in the night theme.
 - **Don't** use pure black for text or outlines.
 - **Don't** put gold on warnings, ratings or highlights.
 - **Don't** add a second pink fill when a view already has its primary action.
