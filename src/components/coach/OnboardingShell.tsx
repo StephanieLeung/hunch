@@ -49,7 +49,7 @@ export function StepProgress({ steps }: { steps: OnboardingStep[] }) {
             </span>
             <span
               className={cn(
-                'truncate text-sm',
+                'truncate text-base',
                 step.status === 'current' ? 'font-semibold text-foreground' : 'text-muted-foreground',
                 step.status === 'skipped' && 'line-through decoration-1',
                 step.status !== 'current' && 'hidden sm:inline',
@@ -74,18 +74,42 @@ export interface OnboardingShellProps {
   title: string
   description?: ReactNode
   children: ReactNode
-  /** Primary / secondary actions, right-aligned. */
+  /** Primary / secondary actions: right-aligned under the content, or under the title in `split`. */
   footer?: ReactNode
+  /**
+   * `split` puts the title and actions beside the content from lg up (camera steps), so the
+   * main button sits next to the camera instead of below a tall 4:3 frame.
+   */
+  layout?: 'stack' | 'split'
 }
 
-export function OnboardingShell({ steps, title, description, children, footer }: OnboardingShellProps) {
+export function OnboardingShell({ steps, title, description, children, footer, layout = 'stack' }: OnboardingShellProps) {
+  const header = (
+    <header className="flex max-w-2xl flex-col gap-3">
+      <h1 className="text-4xl leading-none font-bold text-foreground sm:text-5xl">{title}</h1>
+      {description && <div className="text-lg leading-relaxed text-muted-foreground">{description}</div>}
+    </header>
+  )
+
+  if (layout === 'split') {
+    return (
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-8 sm:px-6 sm:py-10">
+        <StepProgress steps={steps} />
+        <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-10">
+          <div className="flex flex-col gap-6 lg:order-2 lg:pt-2">
+            {header}
+            {footer && <div className="flex flex-wrap items-center gap-3">{footer}</div>}
+          </div>
+          <div className="lg:order-1">{children}</div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-4 py-8 sm:px-6 sm:py-10">
       <StepProgress steps={steps} />
-      <header className="flex max-w-2xl flex-col gap-2">
-        <h1 className="text-4xl leading-none font-bold text-foreground sm:text-5xl">{title}</h1>
-        {description && <div className="text-base text-muted-foreground">{description}</div>}
-      </header>
+      {header}
       <div>{children}</div>
       {footer && <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-6">{footer}</div>}
     </div>

@@ -24,6 +24,7 @@ import { DeepSpaceAuthProvider, useAuthStatus } from 'deepspace'
 import { RecordProvider, RecordScope, AgentTools } from 'deepspace'
 import Navigation from '../../components/Navigation'
 import { useToast } from '@/components/ui'
+import { CatLoading } from '@/components/coach'
 import { CoachDataProvider } from '@/lib/coach-data'
 import { APP_NAME, SCOPE_ID } from '../../constants'
 import { schemas } from '../../schemas'
@@ -42,7 +43,7 @@ export default function AppLayout() {
               page, and on a long page (/ui) the ones far down make the whole document
               scroll too: a second scrollbar next to this one. */}
           <main className="relative flex-1 overflow-y-auto min-h-0">
-            <Suspense fallback={<div className="flex items-center justify-center h-full text-muted-foreground">Loading...</div>}>
+            <Suspense fallback={<CatLoading />}>
               <Outlet />
             </Suspense>
           </main>

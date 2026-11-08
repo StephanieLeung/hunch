@@ -60,7 +60,7 @@ export default function Navigation() {
         to={item.path}
         aria-current={active ? 'page' : undefined}
         className={cn(
-          'rounded-full px-3 py-1.5 text-sm font-semibold outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ink/45',
+          'rounded-full px-3 py-1.5 text-sm font-semibold outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ink',
           active ? 'bg-sky text-navy' : 'text-muted-foreground hover:text-foreground',
         )}
       >
@@ -75,7 +75,7 @@ export default function Navigation() {
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4">
           <Link
             to="/home"
-            className="flex items-center gap-2 rounded-full font-display text-lg font-bold text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ink/45"
+            className="flex items-center gap-2 rounded-full font-display text-lg font-bold text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ink"
           >
             <Cat pose="tall" className="size-8" />
             {APP_NAME}
@@ -128,7 +128,7 @@ export default function Navigation() {
                   </div>
                   <div
                     data-testid="nav-user-email"
-                    className="truncate text-xs font-normal text-muted-foreground"
+                    className="truncate text-sm font-normal text-muted-foreground"
                   >
                     {user.email}
                   </div>
@@ -144,7 +144,7 @@ export default function Navigation() {
             <button
               data-testid="nav-sign-in-button"
               onClick={() => setShowAuthModal(true)}
-              className="rounded-full border-2 border-ink bg-card px-4 py-1.5 text-sm font-semibold text-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ink/45"
+              className="rounded-full border-2 border-ink bg-card px-4 py-1.5 text-sm font-semibold text-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ink"
             >
               Sign in
             </button>

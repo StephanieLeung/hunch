@@ -17,6 +17,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
 import { Button, buttonVariants } from '@/components/ui'
 import {
   BuildingPlan,
@@ -32,6 +33,7 @@ import {
 } from '@/components/coach'
 import { DEBUG_OVERLAY } from '@/config'
 import { GuestSaveNote } from '@/components/GuestSaveNote'
+import { cameraErrorCopy } from '@/lib/camera-error'
 import { coachApi, type PlanResponse } from '@/lib/coach-api'
 import { useDataMode, useSaveScan, type DataMode } from '@/lib/coach-data'
 import { STARTER_PLAN_INSIGHT } from '@/lib/scan-insight'
@@ -158,10 +160,12 @@ export default function ScanPage() {
         </Button>
       )
     }
-    if (vision.status !== 'running') return undefined
+    // Before the camera runs, the panel's "Turn on camera" is the action; after a failed
+    // capture, the stage's own "Try again" is (one pink button per view).
+    if (vision.status !== 'running' || capture === 'failed') return undefined
     return (
       <Button size="lg" loading={capture === 'capturing'} onClick={startCapture}>
-        {capture === 'capturing' ? 'Scanning' : capture === 'failed' ? 'Try again' : 'Start scan'}
+        {capture === 'capturing' ? 'Scanning' : 'Start scan'}
       </Button>
     )
   }
@@ -173,11 +177,12 @@ export default function ScanPage() {
     return (
       <OnboardingShell
         steps={steps}
+        layout="split"
         title="Posture scan"
-        description="Sit facing your screen and sit up tall for a few seconds. That's your own upright posture: work mode compares you with it, not with some ideal."
+        description="Face your screen and sit up tall for five seconds. That's your own upright posture: work mode compares you with it, not with some ideal."
         footer={frontActions()}
       >
-        <div className="mx-auto w-full max-w-3xl">
+        <div className="w-full">
           {vision.status === 'idle' && capture !== 'done' ? (
             <CameraOffPanel onStart={() => void vision.start()} />
           ) : (
@@ -192,9 +197,10 @@ export default function ScanPage() {
               onRetry={vision.status === 'error' ? () => void vision.start() : startCapture}
             />
           )}
-          {vision.error && (
-            <p className="mt-3 text-sm text-destructive" role="alert">
-              Couldn't start the camera: {vision.error.message}
+          {/* A blocked camera is explained on the stage itself; other failures need their own words. */}
+          {vision.error && vision.error.name !== 'NotAllowedError' && (
+            <p className="mt-3 text-destructive" role="alert">
+              {cameraErrorCopy(vision.error)}
             </p>
           )}
         </div>
@@ -209,9 +215,15 @@ export default function ScanPage() {
         title="Where do you feel it?"
         description="This helps pick stretches that matter to you. None is a fine answer too."
         footer={
-          <Button size="lg" onClick={() => void buildPlan()}>
-            Build my plan
-          </Button>
+          <>
+            <Button variant="ghost" size="lg" className="mr-auto" onClick={() => setStep('front')}>
+              <ArrowLeft aria-hidden />
+              Back
+            </Button>
+            <Button size="lg" onClick={() => void buildPlan()}>
+              Build my plan
+            </Button>
+          </>
         }
       >
         <DiscomfortPicker value={areas} onChange={setAreas} />
@@ -240,11 +252,11 @@ export default function ScanPage() {
             insight={STARTER_PLAN_INSIGHT}
             actions={
               <>
-                <Button variant="outline" onClick={redo}>
+                <Button variant="outline" size="lg" onClick={redo}>
                   Redo scan
                 </Button>
-                <Link to="/home" className={buttonVariants({ size: 'lg' })}>
-                  Back to home
+                <Link to="/work" className={buttonVariants({ size: 'lg' })}>
+                  Start work mode
                 </Link>
               </>
             }
@@ -276,7 +288,7 @@ function CameraOffPanel({ onStart }: { onStart: () => void }) {
       <div className="flex max-w-sm flex-col items-center gap-3">
         <Cat pose="tall" className="size-24" />
         <p className="font-display text-2xl leading-tight font-bold text-foreground">Ready when you are</p>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-muted-foreground">
           Your browser will ask to use the camera. Pose detection runs on this laptop, so the video never leaves it.
         </p>
         <Button size="lg" onClick={onStart}>

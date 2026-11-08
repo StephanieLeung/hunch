@@ -52,7 +52,7 @@ function StageMessage({ icon, title, body, action }: { icon: ReactNode; title: s
       <div className="flex max-w-sm flex-col items-center gap-3">
         {icon}
         <p className="font-display text-2xl leading-tight font-bold text-ink">{title}</p>
-        <p className="text-sm text-ink">{body}</p>
+        <p className="text-ink">{body}</p>
         {action}
       </div>
     </div>
@@ -73,7 +73,7 @@ export function CameraStage({
     <button
       type="button"
       onClick={onRetry}
-      className="mt-1 inline-flex h-10 items-center rounded-full border-2 border-navy bg-primary px-5 text-sm font-semibold text-navy outline-none hover:bg-pink-hover focus-visible:ring-[3px] focus-visible:ring-ink/45 focus-visible:ring-offset-2 focus-visible:ring-offset-sky-field"
+      className="mt-1 inline-flex h-11 items-center rounded-full border-2 border-navy bg-primary px-6 font-semibold text-navy shadow-[0_4px_12px_-4px_rgba(33,53,83,0.4)] outline-none hover:bg-pink-hover focus-visible:ring-[3px] focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-sky-field"
     >
       Try again
     </button>
@@ -95,7 +95,7 @@ export function CameraStage({
         {status === 'capturing' && prompt && (
           <div className="flex max-w-md flex-col items-center rounded-3xl border-2 border-navy bg-butter px-6 py-3 text-center shadow-[0_8px_20px_-8px_rgba(18,50,80,0.6)]">
             <span className="font-display text-2xl leading-tight font-bold text-navy sm:text-3xl">{prompt}</span>
-            {detail && <span className="text-sm text-navy">{detail}</span>}
+            {detail && <span className="text-base text-navy">{detail}</span>}
           </div>
         )}
       </div>
@@ -107,8 +107,8 @@ export function CameraStage({
       )}
 
       {(status === 'live' || status === 'capturing') && (
-        <p className="absolute bottom-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-navy/85 px-3 py-1.5 text-xs font-semibold text-white">
-          <Lock className="size-3.5" aria-hidden />
+        <p className="absolute bottom-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-navy/90 px-3.5 py-2 text-base font-semibold text-white">
+          <Lock className="size-4" aria-hidden />
           Video stays on this laptop
         </p>
       )}
@@ -144,7 +144,7 @@ export function CameraStage({
             </span>
           }
           title="Got it"
-          body="That's all we needed from this view."
+          body="Your upright posture is saved. The camera is off now."
         />
       )}
     </div>

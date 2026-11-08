@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { Clock, LoaderCircle, Lock, Pause, Play, Sparkles, Square, Video, VideoOff } from 'lucide-react'
+import { Check, Clock, LoaderCircle, Lock, Pause, Play, Square, Video, VideoOff } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Cat, type CatPose } from './Cat'
 import { formatClock } from './format'
@@ -62,7 +62,7 @@ const u = (n: number) => `calc(var(--u) * ${n})`
 const SCALE: CSSProperties = { ['--u' as string]: 'min(calc(100cqw / 320), calc(100cqh / 180))' }
 
 const BUTTON =
-  'inline-flex shrink-0 items-center rounded-full border-2 border-ink bg-card font-semibold text-ink outline-none transition-colors hover:bg-sky-field focus-visible:ring-[3px] focus-visible:ring-ink/45 disabled:pointer-events-none disabled:opacity-50'
+  'inline-flex shrink-0 items-center rounded-full border-2 border-ink bg-card font-semibold text-ink outline-none transition-colors hover:bg-sky-field focus-visible:ring-[3px] focus-visible:ring-ink disabled:pointer-events-none disabled:opacity-50'
 const buttonSize: CSSProperties = { height: u(32), gap: u(6), paddingInline: u(12), fontSize: u(12) }
 const icon = (n: number): CSSProperties => ({ width: u(n), height: u(n) })
 
@@ -157,7 +157,7 @@ export function WorkWidget({
                 {notice.kind === 'working' ? (
                   <LoaderCircle className="shrink-0 animate-spin motion-reduce:animate-none" style={icon(12)} aria-hidden />
                 ) : (
-                  <Sparkles className="shrink-0" style={icon(12)} aria-hidden />
+                  <Check className="shrink-0" strokeWidth={3} style={icon(12)} aria-hidden />
                 )}
                 {notice.text}
               </p>

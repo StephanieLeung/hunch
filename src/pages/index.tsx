@@ -15,7 +15,7 @@ import { APP_NAME } from '../constants'
 import { seo } from '../seo'
 
 const CTA =
-  'inline-flex h-14 items-center justify-center rounded-full border-2 border-navy bg-pink px-8 font-display text-xl font-bold text-navy shadow-[0_8px_20px_-8px_rgba(33,53,83,0.55)] outline-none transition-[background-color,transform] duration-150 hover:bg-pink-hover active:translate-y-px focus-visible:ring-[3px] focus-visible:ring-ink/45 focus-visible:ring-offset-2 focus-visible:ring-offset-background'
+  'inline-flex h-14 items-center justify-center rounded-full border-2 border-navy bg-pink px-8 font-display text-xl font-bold text-navy shadow-[0_8px_20px_-8px_rgba(33,53,83,0.55)] outline-none transition-[background-color,transform] duration-150 hover:bg-pink-hover active:translate-y-px focus-visible:ring-[3px] focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-background'
 
 /** The hero cat, mid "cat" stretch, with the joints the pose model tracks. */
 function StretchCat() {
@@ -108,7 +108,7 @@ export default function Landing() {
               <ThemeMenu className="border-ink/20 bg-transparent text-ink hover:bg-background/40 hover:text-ink data-[popup-open]:bg-background/40 data-[popup-open]:text-ink" />
               <Link
                 to="/home"
-                className="rounded-full px-4 py-2 text-sm font-semibold underline decoration-ink/40 decoration-2 underline-offset-4 outline-none hover:decoration-ink focus-visible:ring-[3px] focus-visible:ring-ink/45"
+                className="rounded-full px-4 py-2 text-sm font-semibold underline decoration-ink/40 decoration-2 underline-offset-4 outline-none hover:decoration-ink focus-visible:ring-[3px] focus-visible:ring-ink"
               >
                 Open app
               </Link>
@@ -125,12 +125,12 @@ export default function Landing() {
               talks you through your stretches.
             </p>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-3 lg:flex-row-reverse lg:pb-1">
-              <Link to="/home" className={`${CTA} relative z-10`}>
+              <Link to="/scan" className={`${CTA} relative z-10`}>
                 Start your posture scan
               </Link>
               <a
                 href="#how"
-                className="text-base font-semibold underline decoration-ink/40 decoration-2 underline-offset-4 outline-none hover:decoration-ink focus-visible:ring-[3px] focus-visible:ring-ink/45"
+                className="text-base font-semibold underline decoration-ink/40 decoration-2 underline-offset-4 outline-none hover:decoration-ink focus-visible:ring-[3px] focus-visible:ring-ink"
               >
                 How it works
               </a>
@@ -231,7 +231,7 @@ export default function Landing() {
                 <figcaption className="font-display text-xl leading-tight font-bold">Everything we save</figcaption>
                 <dl className="mt-3 flex flex-col divide-y divide-border font-display text-lg">
                   {[
-                    ['Head drop when relaxed', 'about 9%'],
+                    ['Head drifting forward', '9% of the time'],
                     ['Time spent slouching', '18%'],
                     ['Where it aches', 'neck, shoulders'],
                   ].map(([k, v]) => (
@@ -241,7 +241,7 @@ export default function Landing() {
                     </div>
                   ))}
                 </dl>
-                <p className="mt-2 text-xs text-muted-foreground">Example values. No pictures, no video, ever.</p>
+                <p className="mt-2 text-sm text-muted-foreground">Example values. No pictures, no video, ever.</p>
               </figure>
             </div>
           </div>
@@ -252,8 +252,8 @@ export default function Landing() {
           <div className="mx-auto flex w-full max-w-7xl flex-col items-center gap-6 px-4 py-20 text-center sm:px-8">
             <Cat pose="chest_opener" className="size-40" />
             <h2 className="max-w-2xl text-5xl leading-[0.95] font-extrabold sm:text-6xl">Your neck will thank you.</h2>
-            <p className="max-w-md text-lg">Setup takes a couple of minutes. It&apos;s free, and no account is needed.</p>
-            <Link to="/home" className={CTA}>
+            <p className="max-w-md text-lg">The scan takes five seconds. It&apos;s free, and no account is needed.</p>
+            <Link to="/scan" className={CTA}>
               Start your posture scan
             </Link>
           </div>

@@ -33,7 +33,7 @@ export function DiscomfortPicker({ value, onChange, disabled }: DiscomfortPicker
               key={area}
               className={cn(
                 'group flex cursor-pointer items-center gap-4 rounded-3xl border-2 bg-card px-5 py-4 transition-colors duration-150',
-                'has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ink/45 has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-background',
+                'has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ink has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-background',
                 checked ? 'border-navy bg-butter' : 'border-border hover:border-input',
               )}
             >

@@ -18,6 +18,7 @@ import { Suspense } from 'react'
 import { Outlet, useRouteError } from 'react-router-dom'
 import { ErrorScreen } from '../components/ErrorScreen'
 import { ToastProvider, TooltipProvider } from '@/components/ui'
+import { CatLoading } from '@/components/coach/CatLoading'
 
 export default function App() {
   return (
@@ -30,7 +31,7 @@ export default function App() {
             present on every page (static and dynamic). Don't rename without
             updating templates/tests. */}
         <div data-testid="app-root" className="min-h-screen bg-background text-foreground">
-          <Suspense fallback={<div className="flex items-center justify-center min-h-screen text-muted-foreground">Loading...</div>}>
+          <Suspense fallback={<CatLoading className="min-h-screen" />}>
             <Outlet />
           </Suspense>
         </div>
@@ -53,8 +54,8 @@ export function Catch() {
 /** Root fallback shown while Generouted loads the first lazy route module. */
 export function HydrateFallback() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
-      Loading...
+    <div className="bg-background">
+      <CatLoading className="min-h-screen" />
     </div>
   )
 }

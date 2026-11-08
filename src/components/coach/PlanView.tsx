@@ -9,8 +9,8 @@ function Meta({ stretch }: { stretch: PlanStretch }) {
   const amount = stretch.reps ? `${stretch.reps} reps` : `${stretch.holdSeconds}s hold`
   return (
     <span className="flex flex-wrap gap-1.5">
-      <span className="rounded-full bg-sky px-2.5 py-0.5 text-xs font-semibold text-navy">{amount}</span>
-      {sides && <span className="rounded-full bg-lilac px-2.5 py-0.5 text-xs font-semibold text-navy">{sides}</span>}
+      <span className="rounded-full bg-sky px-3 py-0.5 text-sm font-semibold text-navy">{amount}</span>
+      {sides && <span className="rounded-full bg-lilac px-3 py-0.5 text-sm font-semibold text-navy">{sides}</span>}
     </span>
   )
 }
@@ -75,7 +75,7 @@ export function PlanView({ plan, insight, insightNote, compact = false, actions 
           </span>
           <div className="flex flex-col">
             <p className="font-display text-xl leading-tight font-bold text-navy">{insight}</p>
-            {insightNote && <p className="text-xs text-navy">{insightNote}</p>}
+            {insightNote && <p className="text-sm text-navy">{insightNote}</p>}
           </div>
         </div>
       )}

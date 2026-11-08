@@ -175,7 +175,7 @@ export default function UiPreviewPage() {
             <a
               key={id}
               href={`#${id}`}
-              className="rounded-full border-2 border-border bg-card px-3 py-1 text-sm font-semibold text-foreground outline-none hover:border-ink focus-visible:ring-[3px] focus-visible:ring-ink/45"
+              className="rounded-full border-2 border-border bg-card px-3 py-1 text-sm font-semibold text-foreground outline-none hover:border-ink focus-visible:ring-[3px] focus-visible:ring-ink"
             >
               {label}
             </a>

@@ -47,6 +47,21 @@ export function HoldRing({ progress, remainingMs, state, className }: HoldRingPr
           strokeDasharray={paused ? '2 14' : undefined}
           strokeLinecap="round"
         />
+        {/* A navy edge under the teal arc, so it reads on white and sky (teal alone is ~1.4:1). */}
+        <circle
+          cx={100}
+          cy={100}
+          r={r}
+          fill="none"
+          strokeWidth={19}
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - p)}
+          className={cn(
+            'stroke-ink transition-[stroke-dashoffset,opacity] duration-300 ease-linear',
+            (paused || p === 0) && 'opacity-0',
+          )}
+        />
         <circle
           cx={100}
           cy={100}
@@ -82,7 +97,12 @@ export function HoldRing({ progress, remainingMs, state, className }: HoldRingPr
             >
               {secs}
             </span>
-            <span className="inline-flex items-center gap-1 text-sm font-semibold text-muted-foreground">
+            <span
+              className={cn(
+                'inline-flex items-center gap-1.5 text-lg font-semibold',
+                paused ? 'text-foreground' : 'text-muted-foreground',
+              )}
+            >
               {paused ? (
                 <>
                   <Pause className="size-4 fill-current" aria-hidden />
