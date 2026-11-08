@@ -86,7 +86,7 @@ function StretchCat() {
 }
 
 const STEPS = [
-  { title: 'Scan your posture', body: 'Sit tall for a few seconds, then sit the way you usually do. We measure the difference, not some ideal.' },
+  { title: 'Scan your posture', body: 'Sit tall for a few seconds. That is your baseline: we measure you against yourself, not some ideal.' },
   { title: 'Get a plan made for you', body: 'Tell us where it aches. You get three or four stretches, each with a one-line reason.' },
   { title: 'Work with a gentle nudge', body: 'A tiny window floats on top of your work. Slouch for a while and it nudges you, kindly.' },
   { title: 'Stretch with a voice coach', body: 'A voice talks you through each stretch while the camera checks your form.' },
@@ -228,7 +228,7 @@ export default function Landing() {
             <div className="relative flex flex-col items-start sm:flex-row sm:items-end">
               <Cat pose="rest" className="relative z-10 -mb-7 ml-2 size-36 shrink-0 sm:mb-0 sm:-mr-10 sm:ml-0 sm:size-52" />
               <figure className="relative w-full flex-1 rounded-[1.75rem] bg-card p-5 text-ink sm:pl-12 dark:border-2 dark:border-border">
-                <figcaption className="font-display text-xl leading-tight font-bold">Everything we save from a scan</figcaption>
+                <figcaption className="font-display text-xl leading-tight font-bold">Everything we save</figcaption>
                 <dl className="mt-3 flex flex-col divide-y divide-border font-display text-lg">
                   {[
                     ['Head drop when relaxed', 'about 9%'],

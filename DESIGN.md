@@ -165,7 +165,7 @@ Motion follows one authored moment per screen, eased out (cubic-bezier(0.16, 1, 
 Pastel fields under navy ink, with three colours rationed by meaning.
 
 ### Primary
-- **Bubblegum Pink** (pink): the one primary action per view: the posture-scan CTA, the default Button, the nav Sign in pill, a camera Retry. Hover deepens to Pink Pressed (pink-hover). Text on it is always navy.
+- **Bubblegum Pink** (pink): the one primary action per view: the posture-scan CTA, the default Button, a camera Retry. Hover deepens to Pink Pressed (pink-hover). Text on it is always navy.
 
 ### Secondary
 - **Pool Teal** (teal): good posture and completion. The "Sitting tall" status, the advancing hold-ring arc, the done check, and the tracked-joint dots drawn on the cat (the points the pose model watches on you). Exposed in CSS as `--color-posture-good`.
@@ -266,7 +266,7 @@ Plump, outlined pills that press down a pixel.
 - **Selected:** butter fill, navy border, navy check circle with a butter tick. Disabled at 60%.
 
 ### Navigation
-- 56px bar on the app ground with a Rain Border hairline; the small tall cat plus the app name in Baloo 2 as the home link. Links are semibold pills, Slate Ink at rest, navy on hover, sky pill when active. Signed out, the pink Sign in pill is the view's primary action. A round theme pill (sun, moon or monitor icon for the current choice) sits before the account pill and opens a Light / Dark / System menu; the landing header carries the same pill. Below md, a toggle opens a stacked list.
+- 56px bar on the app ground with a Rain Border hairline; the small tall cat plus the app name in Baloo 2 as the home link. Links are semibold pills, Slate Ink at rest, navy on hover, sky pill when active. Signed out, the Sign in pill is outlined (card fill, ink border): sign-in is optional, so it never competes with the page's pink action. A round theme pill (sun, moon or monitor icon for the current choice) sits before the account pill and opens a Light / Dark / System menu; the landing header carries the same pill. Below md, a toggle opens a stacked list.
 
 ### Theme controls
 - **Theme menu:** a 36px round pill on a card/60 ground with a hairline border, icon only (labelled "Theme: …" for screen readers), opening a radio menu that closes on select.

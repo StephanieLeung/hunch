@@ -23,7 +23,7 @@ Raw material for the sponsor writeups. Add to it as things happen: what each too
 ## DeepSpace
 
 - **Hosting + worker:** a Hono app on Cloudflare Workers via DeepSpace; our `/api/coach/*` routes sit next to the platform routes in `worker.ts`.
-- **Auth:** every paid route checks the DeepSpace JWT (`resolveAuth`) and rejects anonymous sessions, so nobody can burn our API keys from a found URL.
+- **Auth:** sign-in is optional. ElevenLabs TTS checks the DeepSpace JWT (`resolveAuth`) and answers 401 without a signed-in user. The Gemini routes also serve guests, behind a per-IP limit: over it they answer with built-in text instead of calling Gemini, so nobody can burn our API keys from a found URL.
 - **Secrets:** Gemini and ElevenLabs keys live in the DeepSpace secrets store and only ever reach worker code.
 - **Data:** three collections (`profile`, `plan`, `sessions`), each readable and writable only by its owner. The DeepSpace server enforces it (`'own'` permissions on a server-stamped `userId`), so it doesn't rely on client filtering. Only numbers are stored: a posture baseline, drift percentages and plan choices, never video.
 - **To log:** first deploy to `hunch.app.space`.

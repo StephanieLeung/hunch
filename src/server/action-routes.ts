@@ -39,7 +39,7 @@ type ResolveAuth = (req: Request, env: Env) => Promise<VerifyResult | null>
 export function registerActionRoutes(app: Hono<AppContext>, resolveAuth: ResolveAuth): void {
   app.post('/api/actions/:name', async (c) => {
     const auth = await resolveAuth(c.req.raw, c.env)
-    // Actions can bill the owner, so an anonymous session counts as signed out.
+    // Actions can bill the owner, so they need a signed-in caller.
     if (!auth || isAnonymousUserId(auth.userId)) return c.json({ error: 'Unauthorized' }, 401)
     // `resolveAuth` may accept a cookie session, which carries no bearer token
     // — and `VerifyResult` exposes the claims, not the raw JWT. Actions need

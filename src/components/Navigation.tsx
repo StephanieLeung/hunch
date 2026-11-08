@@ -144,7 +144,7 @@ export default function Navigation() {
             <button
               data-testid="nav-sign-in-button"
               onClick={() => setShowAuthModal(true)}
-              className="rounded-full border-2 border-navy bg-primary px-4 py-1.5 text-sm font-semibold text-primary-foreground outline-none hover:bg-pink-hover focus-visible:ring-[3px] focus-visible:ring-ink/45"
+              className="rounded-full border-2 border-ink bg-card px-4 py-1.5 text-sm font-semibold text-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ink/45"
             >
               Sign in
             </button>

@@ -48,7 +48,7 @@ import { buildIntroPrompt, buildPlanPrompt, buildSummaryPrompt, type Prompt } fr
 type ResolveAuth = (req: Request, env: Env) => Promise<VerifyResult | null>
 type CoachContext = Context<AppContext>
 
-/** Who's calling: a signed-in user, or a guest (no session, or an anonymous one) keyed by IP. */
+/** Who's calling: a signed-in user, or a guest (no valid JWT) keyed by IP. */
 type Caller = { kind: 'user'; userId: string } | { kind: 'guest'; ip: string }
 
 async function resolveCaller(c: CoachContext, resolveAuth: ResolveAuth): Promise<Caller> {
@@ -162,7 +162,7 @@ export function registerCoachRoutes(
     return caller.kind === 'guest' && !guestLimiter.take(caller.ip)
   }
 
-  // TTS is signed-in only, checked before any body is read. Anonymous sessions don't count.
+  // TTS is signed-in only, checked before any body is read.
   coach.use('/tts', async (c, next) => {
     const caller = await resolveCaller(c, resolveAuth)
     if (caller.kind === 'guest') return c.json({ error: 'unauthorized' } satisfies CoachErrorBody, 401)

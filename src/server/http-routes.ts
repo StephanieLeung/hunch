@@ -242,8 +242,7 @@ export function registerAuthAndIntegrationRoutes(app: Hono<AppContext>): void {
 
     // Sign-in is required unless the app opts this integration into anonymous
     // use; developer billing would otherwise let any visitor spend the owner's
-    // credits. User billing always needs a caller to bill. An anonymous
-    // session carries a JWT too, so it counts as signed out here.
+    // credits. User billing always needs a caller to bill.
     const auth = await resolveAuth(c.req.raw, c.env)
     const signedIn = auth !== null && !isAnonymousUserId(auth.userId)
     if (!signedIn && (billingMode === 'user' || !config.anonymous)) {

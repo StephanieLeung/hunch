@@ -43,7 +43,7 @@ export const VISION = {
   calibration: {
     /** "Sit up straight" capture → baseline. */
     uprightMs: demo(5_000, 3_000),
-    /** "Sit naturally" capture → drift summary for the Gemini plan. */
+    /** "Sit naturally" capture (/debug only now: the plan's drift comes from work mode). */
     naturalMs: demo(30_000, 8_000),
     /** Ignore the start of each capture while the user settles. */
     settleMs: 1_000,
