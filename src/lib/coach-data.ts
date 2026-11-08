@@ -12,8 +12,9 @@ import { useCallback } from 'react'
 import { useMutations, useQuery, type RecordData } from 'deepspace'
 import type { PlanData } from '@/schemas/plan-schema'
 import type { ProfileData } from '@/schemas/profile-schema'
+import type { SessionData } from '@/schemas/sessions-schema'
 
-export type { PlanData, ProfileData }
+export type { PlanData, ProfileData, SessionData }
 
 export interface OwnRecord<T> {
   status: 'loading' | 'ready' | 'error'
@@ -30,6 +31,26 @@ function useOwnRecord<T>(collection: string): OwnRecord<T> {
 
 export const useProfile = () => useOwnRecord<ProfileData>('profile')
 export const usePlan = () => useOwnRecord<PlanData>('plan')
+
+/** Counted up to this many (only used for "session number N" in the intro). */
+const SESSION_COUNT_LIMIT = 100
+
+/** How many stretch sessions the user has saved. */
+export function useSessionCount(): { status: OwnRecord<SessionData>['status']; count: number } {
+  const { records, status } = useQuery<SessionData>('sessions', { limit: SESSION_COUNT_LIMIT })
+  return { status, count: records.length }
+}
+
+export interface SaveSession {
+  ready: boolean
+  /** Saves one finished session (numbers only). Rejects if the server refuses. */
+  save(session: SessionData): Promise<string>
+}
+
+export function useSaveSession(): SaveSession {
+  const sessions = useMutations<SessionData>('sessions')
+  return { ready: sessions.ready, save: sessions.createConfirmed }
+}
 
 interface ConfirmedWrites<T> {
   createConfirmed: (data: T) => Promise<string>

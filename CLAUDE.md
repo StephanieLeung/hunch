@@ -103,6 +103,10 @@ src/
                          # (front only: the side scan is out of scope for now)
   pages/(app)/(protected)/work.tsx  # work mode: PiP widget (camera hidden behind it, detection paced by the PiP
                          # window's rAF), voice nudges, stretch break → /session with { workMode } in router state
+  pages/(app)/(protected)/session.tsx  # guided session: Gemini intro → each plan step (runStretch, hold/reps UI,
+                         # spoken instruction, corrections, 3-2-1) → Gemini recap → saved to sessions
+  lib/session-steps.ts   # pure: plan → steps (one per side, ?demo=1 shortens), step results → summary numbers
+  components/ScanFirst.tsx  # "scan first" screen for pages that need the profile/plan
   schemas/               # profile, plan, sessions collections (owner-only.ts: each user sees only their own)
   lib/coach-api.ts       # typed client for /api/coach/* (sends the JWT as Bearer)
   lib/coach-data.ts      # React hooks for the user's own records: useProfile, usePlan, useSaveScan

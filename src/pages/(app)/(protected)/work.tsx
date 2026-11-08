@@ -16,6 +16,7 @@ import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button, buttonVariants } from '@/components/ui'
 import { Cat, WorkWidget, formatClock, formatMinutes } from '@/components/coach'
+import { ScanFirst } from '@/components/ScanFirst'
 import { DEBUG_OVERLAY, PIP_CAMERA, VOICE_MODE } from '@/config'
 import { APP_NAME } from '@/constants'
 import { useProfile } from '@/lib/coach-data'
@@ -38,7 +39,7 @@ export default function WorkPage() {
   const { status, record } = useProfile()
   if (status === 'loading') return null
   const baseline = record?.data.baseline ?? null
-  if (!baseline) return <NeedsScan />
+  if (!baseline) return <ScanFirst reason="Work mode compares you with your own upright posture, so it needs your scan." />
   return <WorkMode baseline={baseline} />
 }
 
@@ -312,21 +313,6 @@ function Stat({ label, value }: { label: string; value: string }) {
     <div className="rounded-2xl bg-muted px-4 py-3">
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="font-display text-2xl leading-tight font-bold text-foreground tabular-nums">{value}</dd>
-    </div>
-  )
-}
-
-function NeedsScan() {
-  return (
-    <div className="mx-auto flex max-w-md flex-col items-center gap-4 px-4 py-16 text-center">
-      <Cat pose="tall" className="size-28" />
-      <h1 className="text-4xl leading-none font-bold text-foreground">Scan first</h1>
-      <p className="text-base text-muted-foreground">
-        Work mode compares you with your own upright posture, so it needs your posture scan. It takes about a minute.
-      </p>
-      <Link to="/scan" className={buttonVariants({ size: 'lg' })}>
-        Start your posture scan
-      </Link>
     </div>
   )
 }
