@@ -78,8 +78,9 @@ describe('buildSummaryPrompt', () => {
     expect(user).toContain('Overhead side reach: not completed; in the correct position 30% of the hold')
   })
 
-  it('reports reps for rep stretches', () => {
-    expect(user).toContain('Shoulder shrugs: completed; 10 of 10 reps; 0 form corrections.')
+  it('reports reps for rep stretches, without the library target (demo sessions stop sooner)', () => {
+    expect(user).toContain('Shoulder shrugs: completed; 10 reps; 0 form corrections.')
+    expect(user).not.toContain('of 10 reps')
   })
 
   it('includes work mode', () => {

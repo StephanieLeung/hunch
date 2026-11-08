@@ -16,8 +16,8 @@ The people the product serves are those with desk jobs who get back and neck pai
 
 Hunch is a free posture coach that runs in Chrome. The loop is **notice the problem → fix it → keep the habit**:
 
-1. **Posture scan (onboarding).** A front-view capture (5s sitting upright, then about 30s sitting naturally). The user also picks where they feel discomfort. Gemini turns this into a plan of 3 or 4 stretches, each with a one-line reason. (A side-view capture for forward head posture is planned but not in the current build.)
-2. **Work mode.** An always-on-top floating widget (Document Picture-in-Picture) watches posture. It nudges gently after sustained slouching and reminds the user to take a stretch break.
+1. **Posture scan (onboarding).** A 5-second front-view capture of the user sitting upright: their baseline. The user also picks where they feel discomfort. Gemini turns those areas into a starter plan of 3 or 4 stretches, each with a one-line reason. (A side-view capture for forward head posture is planned but not in the current build.)
+2. **Work mode.** An always-on-top floating widget (Document Picture-in-Picture) watches posture. It nudges gently after sustained slouching and reminds the user to take a stretch break. After about 10 minutes of tracked work, Gemini rebuilds the plan from how the user actually sat.
 3. **Guided stretch session.** A voice coach talks the user through the plan while an on-screen skeleton shows their form. The hold timer only counts down while they are in the correct position, and a voice correction plays when their form is off.
 
 Success: in the demo, a judge sees their own posture measured, gets a plan that clearly fits them, and watches the timer pause and resume as they break and fix their form.

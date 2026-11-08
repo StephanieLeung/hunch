@@ -250,7 +250,11 @@ export function registerAuthAndIntegrationRoutes(app: Hono<AppContext>): void {
       return c.json({ error: 'Sign in required for this integration' }, 401)
     }
 
-    const target = `/api/integrations/${integrationName}/${c.req.param('endpoint')}`
+    // One plain path segment. Hono decodes %2F, so "..%2F..%2Fdeploy" would otherwise resolve to
+    // other api-worker paths, sent with this app's identity token.
+    const endpoint = c.req.param('endpoint')
+    if (!/^[\w-]+$/.test(endpoint)) return c.json({ error: 'Invalid endpoint' }, 400)
+    const target = `/api/integrations/${integrationName}/${endpoint}`
     const headers: Record<string, string> = {
       'Content-Type': c.req.header('Content-Type') ?? 'application/json',
     }

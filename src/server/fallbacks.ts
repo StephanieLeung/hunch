@@ -39,11 +39,23 @@ function joinWords(words: string[]): string {
   return `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`
 }
 
-/** Stretches that help more of the user's areas come first; ties keep DEFAULT_ORDER. */
+/**
+ * Every picked area gets a stretch first (wrists' one stretch would otherwise lose to two-area
+ * ones), then the best of the rest. Stretches that help more of the areas come first; ties keep
+ * DEFAULT_ORDER.
+ */
 export function fallbackPlan(areas: readonly DiscomfortArea[]): Plan {
   const wanted = new Set(areas)
   const score = (id: StretchId) => STRETCHES[id].areas.filter((a) => wanted.has(a)).length
-  const ids = [...DEFAULT_ORDER].sort((a, b) => score(b) - score(a)).slice(0, FALLBACK_PLAN_SIZE)
+  const ranked = [...DEFAULT_ORDER].sort((a, b) => score(b) - score(a))
+  const picked = new Set<StretchId>()
+  for (const area of areas) {
+    if ([...picked].some((id) => STRETCHES[id].areas.includes(area))) continue
+    const best = ranked.find((id) => STRETCHES[id].areas.includes(area))
+    if (best) picked.add(best)
+  }
+  for (const id of ranked) if (picked.size < FALLBACK_PLAN_SIZE) picked.add(id)
+  const ids = ranked.filter((id) => picked.has(id)).slice(0, FALLBACK_PLAN_SIZE)
 
   // Name only the areas the chosen stretches actually help.
   const helps = (a: DiscomfortArea) => ids.some((id) => STRETCHES[id].areas.includes(a))

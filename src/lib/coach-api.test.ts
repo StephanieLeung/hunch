@@ -33,10 +33,13 @@ describe('coachApi', () => {
     expect(JSON.parse(String(init?.body))).toEqual({ stretches: ['neck_tilt'], discomfortAreas: [] })
   })
 
-  it('throws signed_out without calling the server when there is no token', async () => {
+  it('calls without an Authorization header when signed out (guests)', async () => {
     getAuthToken.mockResolvedValue(null)
-    await expect(coachApi.plan({ discomfortAreas: [] })).rejects.toMatchObject({ status: 401, code: 'signed_out' })
-    expect(fetchMock).not.toHaveBeenCalled()
+    fetchMock.mockResolvedValue(json({ plan: { stretches: [], summary: '' }, source: 'gemini' }))
+    await coachApi.plan({ discomfortAreas: [] })
+    const headers = new Headers(fetchMock.mock.calls[0][1]?.headers)
+    expect(headers.has('Authorization')).toBe(false)
+    expect(headers.get('Content-Type')).toBe('application/json')
   })
 
   it('throws CoachApiError with the server error code', async () => {

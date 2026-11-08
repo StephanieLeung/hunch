@@ -1,15 +1,19 @@
 /**
- * Example gated page. Reached at /settings — no auth logic lives here
- * because (protected)/_layout.tsx already wraps the subtree in <AuthGate>.
+ * Settings, at /settings. Open to everyone: appearance and demo mode for all,
+ * and the account section offers sign-in to guests (their plan lives in this
+ * browser until they do).
  */
 
-import { signOut, useUser } from 'deepspace'
+import { useState } from 'react'
+import { AuthOverlay, signOut, useAuthProfileReady } from 'deepspace'
 import { Button, Switch } from '@/components/ui'
 import { ThemeSegmented } from '@/components/ThemeToggle'
 import { DEMO_MODE, DEMO_MODE_SOURCE, setStoredDemoMode } from '@/config'
+import { APP_NAME } from '@/constants'
 
 export default function SettingsPage() {
-  const { user } = useUser()
+  const { isSignedIn, user } = useAuthProfileReady({ requireUser: true })
+  const [showAuth, setShowAuth] = useState(false)
 
   return (
     // No background on page wrappers — pages render into whatever the app's
@@ -54,25 +58,42 @@ export default function SettingsPage() {
           </div>
         </section>
 
-        <section className="rounded-lg border border-border bg-card p-6">
-          <h2 className="mb-4 text-lg font-semibold">Your account</h2>
+        <section aria-labelledby="account-title" className="rounded-lg border border-border bg-card p-6">
+          <h2 id="account-title" className="mb-4 text-lg font-semibold">
+            Your account
+          </h2>
 
-          <dl className="space-y-3 text-sm">
-            <div>
-              <dt className="text-muted-foreground">Name</dt>
-              <dd className="text-foreground">{user?.name ?? '—'}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Email</dt>
-              <dd className="text-foreground">{user?.email ?? '—'}</dd>
-            </div>
-          </dl>
+          {isSignedIn ? (
+            <>
+              <dl className="space-y-3 text-sm">
+                <div>
+                  <dt className="text-muted-foreground">Name</dt>
+                  <dd className="text-foreground">{user?.name ?? '—'}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Email</dt>
+                  <dd className="text-foreground">{user?.email ?? '—'}</dd>
+                </div>
+              </dl>
 
-          <Button variant="secondary" className="mt-6" onClick={() => signOut()}>
-            Sign out
-          </Button>
+              <Button variant="secondary" className="mt-6" onClick={() => signOut()}>
+                Sign out
+              </Button>
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-muted-foreground">
+                You&apos;re using {APP_NAME} without an account, so your scan and plan are saved in this browser only.
+                Sign in to keep them on any device. What you&apos;ve done so far comes with you.
+              </p>
+              <Button className="mt-6" onClick={() => setShowAuth(true)}>
+                Sign in
+              </Button>
+            </>
+          )}
         </section>
       </div>
+      {showAuth && <AuthOverlay onClose={() => setShowAuth(false)} />}
     </div>
   )
 }

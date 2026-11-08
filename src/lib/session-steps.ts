@@ -55,8 +55,9 @@ export function announcementLines(step: SessionStep, prev: SessionStep | undefin
 }
 
 /**
- * The saved scan baseline, if it has every metric this build measures; otherwise null, and each
- * stretch captures its own rest reference from its first frames (as it does with no scan).
+ * The saved scan baseline, if it has every metric this build measures; otherwise null. The session
+ * measures from the rest reference its settle step captures; this is only the fallback when that
+ * step couldn't see the user, and with null each stretch captures its own from its first frames.
  * A scan saved before a metric existed lacks it: neck rotation compares against headYaw, and
  * against a missing value it would never count as in position.
  */

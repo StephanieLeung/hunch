@@ -40,7 +40,7 @@ export const MOCK_PLAN: Plan = {
 }
 
 /** What lib/scan-insight.ts says after a front scan. */
-export const MOCK_INSIGHT = 'You drifted out of your upright posture 18% of the time you sat naturally.'
+export const MOCK_INSIGHT = 'You drifted out of your upright posture 18% of the time you worked.'
 
 export const MOCK_SUMMARY = {
   completed: 3,

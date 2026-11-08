@@ -17,14 +17,16 @@ function Meta({ stretch }: { stretch: PlanStretch }) {
 
 export interface PlanViewProps {
   plan: Plan | null
-  /** One rough, relative number from the scan, e.g. "Your head sits about 12° further forward when you relax." */
+  /** One line above the plan, e.g. the starter-plan note or a rough number about how they sit. */
   insight?: string
+  /** Small print under the insight, e.g. "A rough number, not a diagnosis." when it holds a number. */
+  insightNote?: string
   /** Short preview for the home hub. */
   compact?: boolean
   actions?: ReactNode
 }
 
-export function PlanView({ plan, insight, compact = false, actions }: PlanViewProps) {
+export function PlanView({ plan, insight, insightNote, compact = false, actions }: PlanViewProps) {
   if (!plan || plan.stretches.length === 0) {
     return (
       <div className="flex items-center gap-4 rounded-3xl border-2 border-dashed border-input px-5 py-6">
@@ -73,7 +75,7 @@ export function PlanView({ plan, insight, compact = false, actions }: PlanViewPr
           </span>
           <div className="flex flex-col">
             <p className="font-display text-xl leading-tight font-bold text-navy">{insight}</p>
-            <p className="text-xs text-navy">A rough number from your scan, not a diagnosis.</p>
+            {insightNote && <p className="text-xs text-navy">{insightNote}</p>}
           </div>
         </div>
       )}

@@ -1,7 +1,9 @@
 /**
- * Typed client for /api/coach/*. Every call sends the signed-in user's JWT as
- * `Authorization: Bearer` (from DeepSpace's getAuthToken(), which caches and
- * refreshes it). The routes cost real money, so disable the button that
+ * Typed client for /api/coach/*. When signed in, every call sends the user's
+ * JWT as `Authorization: Bearer` (from DeepSpace's getAuthToken(), which caches
+ * and refreshes it). Signed out, calls go without it: /plan, /intro and
+ * /summary serve guests, and /tts answers 401 (the voice player then uses the
+ * browser voice). The routes cost real money, so disable the button that
  * triggers a call while it's in flight.
  *
  * Types come from the server contract via `import type`, so no server code
@@ -30,7 +32,7 @@ export type {
 } from '../server/coach-schemas'
 
 export class CoachApiError extends Error {
-  /** HTTP status; 401 with code 'signed_out' when there's no session at all. */
+  /** HTTP status. */
   readonly status: number
   /** Server error code, e.g. 'unauthorized', 'invalid_body', 'tts_failed'. */
   readonly code: string
@@ -50,10 +52,11 @@ export interface CallOptions {
 
 async function post(path: string, body: unknown, opts?: CallOptions): Promise<Response> {
   const token = await getAuthToken()
-  if (!token) throw new CoachApiError(401, 'signed_out')
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (token) headers.Authorization = `Bearer ${token}`
   return fetch(`/api/coach/${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    headers,
     body: JSON.stringify(body),
     signal: opts?.signal,
   })

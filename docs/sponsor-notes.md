@@ -4,7 +4,7 @@ Raw material for the sponsor writeups. Add to it as things happen: what each too
 
 ## Gemini API
 
-- **What it does:** three calls per user session, all server-side from the worker with our own key: the personalized **stretch plan**, the spoken **session intro** and the spoken **session summary** (`src/server/coach-routes.ts`).
+- **What it does:** three kinds of call, all server-side from the worker with our own key: the **stretch plan**, the spoken **session intro** and the spoken **session summary** (`src/server/coach-routes.ts`). The plan is written twice per scan: a starter plan from the discomfort areas at onboarding, then a personalized one from how the user actually sat during their first ~10 minutes of work mode.
 - **Model:** `gemini-3.8-flash` via `generateContent`, `thinkingLevel: low` (`src/server/gemini.ts`).
 - **Structured output keeps it honest:** `responseMimeType: application/json` + `responseJsonSchema`. The stretch IDs are an `enum` of only the stretches the camera can coach right now (8 of our 9; one was switched off when its detection proved unreliable), and the plan is 3–4 items, so Gemini still chooses but can't pick a stretch we can't coach. The server still re-validates every response with zod.
 - **Numbers in, never video:** the prompt gets only the drift summary (how far the user's posture moved from their own upright baseline) and the discomfort areas they ticked. No frames or images ever leave the browser.

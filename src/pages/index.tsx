@@ -110,7 +110,7 @@ export default function Landing() {
                 to="/home"
                 className="rounded-full px-4 py-2 text-sm font-semibold underline decoration-ink/40 decoration-2 underline-offset-4 outline-none hover:decoration-ink focus-visible:ring-[3px] focus-visible:ring-ink/45"
               >
-                Sign in
+                Open app
               </Link>
             </div>
           </header>
@@ -252,7 +252,7 @@ export default function Landing() {
           <div className="mx-auto flex w-full max-w-7xl flex-col items-center gap-6 px-4 py-20 text-center sm:px-8">
             <Cat pose="chest_opener" className="size-40" />
             <h2 className="max-w-2xl text-5xl leading-[0.95] font-extrabold sm:text-6xl">Your neck will thank you.</h2>
-            <p className="max-w-md text-lg">Setup takes a couple of minutes, and it&apos;s free.</p>
+            <p className="max-w-md text-lg">Setup takes a couple of minutes. It&apos;s free, and no account is needed.</p>
             <Link to="/home" className={CTA}>
               Start your posture scan
             </Link>

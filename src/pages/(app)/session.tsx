@@ -6,7 +6,8 @@
  *   captures how the user sits now (every stretch measures from that) → for each step:
  *   name + instruction spoken, engine.runStretch() → the hold timer runs only
  *   while the camera sees them in position, and correction lines play when
- *   their form is off → Gemini recap, spoken and shown → saved to sessions.
+ *   their form is off → Gemini recap, spoken and shown → saved to sessions
+ *   (the account's, or this browser's for a guest).
  *
  * Only numbers leave the browser: the stretch IDs for the intro, and the
  * results for the recap and the sessions collection (CLAUDE.md rule 1).
@@ -20,7 +21,7 @@ import { BuildingPlan, CameraStage, Cat, GuidedSession, PlanView, SessionSummary
 import { ScanFirst } from '@/components/ScanFirst'
 import { VOICE_MODE } from '@/config'
 import { coachApi, type SummaryRequest } from '@/lib/coach-api'
-import { useSaveSession, usePlan, useProfile, useSessionCount, type SaveSession } from '@/lib/coach-data'
+import { useDataMode, useSaveSession, usePlan, useProfile, useSessionCount, type SaveSession } from '@/lib/coach-data'
 import {
   announcementLines,
   planToSteps,
@@ -64,13 +65,13 @@ export default function SessionPage() {
   const profile = useProfile()
   const history = useSessionCount()
   if (plan.status === 'loading' || profile.status === 'loading' || history.status === 'loading') return null
-  if (!plan.record) return <ScanFirst reason="Your stretch session follows the plan your posture scan builds." />
+  if (!plan.data) return <ScanFirst reason="Your stretch session follows the plan your posture scan builds." />
   return (
     <Session
-      plan={plan.record.data}
-      planPersonalized={profile.record?.data.driftFrom === 'work'}
-      baseline={stretchBaseline(profile.record?.data.baseline)}
-      areas={profile.record?.data.discomfortAreas ?? []}
+      plan={plan.data}
+      planPersonalized={profile.data?.driftFrom === 'work'}
+      baseline={stretchBaseline(profile.data?.baseline)}
+      areas={profile.data?.discomfortAreas ?? []}
       sessionNumber={history.count + 1}
     />
   )
@@ -97,7 +98,9 @@ function Session({ plan, planPersonalized, baseline, areas, sessionNumber }: Ses
   const handoff = (location.state ?? null) as SessionHandoff | null
   const vision = useVisionEngine()
   const { engine } = vision
-  const voice = useVoicePlayer({ mode: VOICE_MODE, fetchTts: coachApi.tts })
+  const mode = useDataMode()
+  // ElevenLabs TTS is signed-in only (CLAUDE.md rule 7): guests hear the intro and recap in the browser voice.
+  const voice = useVoicePlayer({ mode: VOICE_MODE, fetchTts: mode === 'account' ? coachApi.tts : undefined })
   const saver = useSaveSession()
   /**
    * The plan this session runs, fixed at Start. The plan can change under us (work mode's
@@ -375,7 +378,9 @@ function Session({ plan, planPersonalized, baseline, areas, sessionNumber }: Ses
         />
         {saveFailed && (
           <p className="mx-auto px-4 text-sm text-destructive" role="alert">
-            We couldn't save this session to your account.
+            {mode === 'account'
+              ? "We couldn't save this session to your account."
+              : "We couldn't save this session in this browser."}
           </p>
         )}
       </div>

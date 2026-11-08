@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PlanSchema, TTS_MAX_CHARS } from './coach-schemas'
 import { fallbackIntro, fallbackPlan, fallbackSummary, toPlanStretch } from './fallbacks'
-import { DISABLED_STRETCH_IDS, DISCOMFORT_AREAS, type DiscomfortArea } from './stretch-library'
+import { DISABLED_STRETCH_IDS, DISCOMFORT_AREAS, STRETCHES, type DiscomfortArea } from './stretch-library'
 import { SUMMARY_REQUEST } from './test-fixtures'
 
 /** Every subset of the discomfort areas (16 of them). */
@@ -43,11 +43,15 @@ describe('fallbackPlan', () => {
     expect(plan.summary).not.toContain('None of these stretches target your wrists')
   })
 
-  it('only names areas the chosen stretches help', () => {
-    // Four neck/shoulder/back picks outrank the one wrist stretch, so wrists aren't covered.
-    const plan = fallbackPlan(['neck', 'shoulders', 'upper_back', 'wrists'])
-    const coversWrists = plan.stretches.some((s) => s.id === 'wrist_prayer')
-    expect(plan.summary.includes('None of these stretches target your wrists')).toBe(!coversWrists)
+  it('gives every picked area a stretch, wrists included', () => {
+    for (const areas of allAreaCombos()) {
+      const plan = fallbackPlan(areas)
+      for (const area of areas) {
+        expect(plan.stretches.some((s) => STRETCHES[s.id].areas.includes(area)), `${areas.join(',')}: ${area}`).toBe(true)
+      }
+      expect(plan.summary).not.toContain('None of these stretches target your wrists')
+    }
+    expect(fallbackPlan(['neck', 'shoulders', 'upper_back', 'wrists']).stretches.map((s) => s.id)).toContain('wrist_prayer')
   })
 
   it('names the areas it focuses on', () => {

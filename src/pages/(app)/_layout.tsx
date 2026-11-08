@@ -13,6 +13,9 @@
  *
  * This is where the app chrome (Navigation) lives, so static pages can present
  * their own layout without inheriting it.
+ *
+ * Sign-in is optional for the Hunch pages: CoachDataProvider serves the
+ * account's records when signed in and this browser's when not.
  */
 
 import { Suspense, type ReactNode } from 'react'
@@ -21,6 +24,7 @@ import { DeepSpaceAuthProvider, useAuthStatus } from 'deepspace'
 import { RecordProvider, RecordScope, AgentTools } from 'deepspace'
 import Navigation from '../../components/Navigation'
 import { useToast } from '@/components/ui'
+import { CoachDataProvider } from '@/lib/coach-data'
 import { APP_NAME, SCOPE_ID } from '../../constants'
 import { schemas } from '../../schemas'
 
@@ -78,7 +82,8 @@ function AuthBoot({ children }: { children: ReactNode }) {
     >
       <RecordScope roomId={SCOPE_ID} schemas={schemas}>
         <AgentTools />
-        {children}
+        {/* The user's Hunch data: the account's records, or this browser's for a guest. */}
+        <CoachDataProvider>{children}</CoachDataProvider>
       </RecordScope>
     </RecordProvider>
   )

@@ -228,7 +228,8 @@ export const TEXT_RESPONSE_JSON_SCHEMA = {
 // ---- Responses --------------------------------------------------------------
 
 export type CoachSource = 'gemini' | 'fallback'
-export type FallbackReason = 'no_api_key' | 'gemini_failed' | 'invalid_output'
+/** `rate_limited`: a signed-out guest went over GUEST_LIMIT (server/guest-limit.ts). */
+export type FallbackReason = 'no_api_key' | 'gemini_failed' | 'invalid_output' | 'rate_limited'
 
 export interface PlanResponse {
   plan: Plan

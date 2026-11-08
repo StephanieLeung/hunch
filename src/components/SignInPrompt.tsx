@@ -1,7 +1,7 @@
 /**
- * The signed-out screen for everything that needs an account: /home and the
- * pages under (protected)/ (scan, work, session). The sign-in overlay opens on
- * demand and can be dismissed.
+ * The signed-out screen for pages that need an account: those under
+ * (protected)/ (only the scaffold's /api-status now; the Hunch pages work
+ * without sign-in). The sign-in overlay opens on demand and can be dismissed.
  */
 
 import { useState } from 'react'

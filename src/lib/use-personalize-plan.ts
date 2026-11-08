@@ -2,12 +2,13 @@
  * Turns the starter plan from onboarding into a personalized one. Once work mode
  * has tracked WORK_MODE.personalizeAfterMs at the desk, it sends that session's
  * drift summary (numbers only, CLAUDE.md rule 1) to /api/coach/plan and saves
- * the new plan plus the drift to the user's profile.
+ * the new plan plus the drift to the user's profile (the account's, or this
+ * browser's for a guest: lib/coach-data.tsx).
  *
  * It runs until the profile says the plan came from work (driftFrom: 'work'; a
  * fresh scan resets it), so each scan gets one personalized plan. Gemini is a
  * paid call: at most one request per page visit, never from the frame loop
- * (rule 3), and only for a signed-in user (the route checks, rule 7).
+ * (rule 3). Guests can call it too, within the route's per-IP limit (rule 7).
  *
  * Gemini can take a while. The request is not cancelled when the page unmounts
  * (e.g. the user starts the stretch break): the new plan still gets saved, and
@@ -73,7 +74,7 @@ export function usePersonalizePlan({ work, profile }: UsePersonalizePlanOptions)
     if (!drift || drift.samples < VISION.calibration.minSamples) return
     triedRef.current = true
     // Copy the starter plan now: the save below replaces the record.
-    const starter = current.record ? { stretches: current.record.data.stretches, summary: current.record.data.summary } : null
+    const starter = current.data ? { stretches: current.data.stretches, summary: current.data.summary } : null
 
     setState({ ...IDLE, status: 'building', before: starter, drift })
     void (async () => {
@@ -95,7 +96,7 @@ export function usePersonalizePlan({ work, profile }: UsePersonalizePlanOptions)
         if (mountedRef.current) setState({ ...IDLE, status: 'failed' })
       }
     })()
-  }, [due, work, profile, saver, current.record])
+  }, [due, work, profile, saver, current.data])
 
   return state
 }

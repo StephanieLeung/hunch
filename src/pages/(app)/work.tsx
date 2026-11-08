@@ -47,13 +47,13 @@ import { usePipWindow } from '@/workmode/use-pip-window'
 import { useWorkMode, type SessionHandoff } from '@/workmode/use-work-mode'
 
 export default function WorkPage() {
-  const { status, record } = useProfile()
+  const { status, data: profile } = useProfile()
   if (status === 'loading') return null
-  const baseline = record?.data.baseline ?? null
-  if (!record || !baseline) {
+  const baseline = profile?.baseline ?? null
+  if (!profile || !baseline) {
     return <ScanFirst reason="Work mode compares you with your own upright posture, so it needs your scan." />
   }
-  return <WorkMode baseline={baseline} profile={record.data} />
+  return <WorkMode baseline={baseline} profile={profile} />
 }
 
 function WorkMode({ baseline, profile }: { baseline: Baseline; profile: ProfileData }) {

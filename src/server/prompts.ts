@@ -160,7 +160,8 @@ export function buildSummaryPrompt(req: SummaryRequest): Prompt {
   for (const s of req.stretches) {
     const def = STRETCHES[s.id]
     const parts = [s.completed ? 'completed' : 'not completed']
-    if (def.kind === 'reps') parts.push(`${s.reps ?? 0} of ${def.reps} reps`)
+    // No "of N": the session's target can be lower than the library's (?demo=1 stops at 3).
+    if (def.kind === 'reps') parts.push(`${s.reps ?? 0} rep${s.reps === 1 ? '' : 's'}`)
     else parts.push(`in the correct position ${pct(s.inPositionFraction)} of the hold`)
     parts.push(`${s.corrections} form correction${s.corrections === 1 ? '' : 's'}`)
     lines.push(`- ${def.name}: ${parts.join('; ')}.`)
