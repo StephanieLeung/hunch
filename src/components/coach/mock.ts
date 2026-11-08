@@ -30,12 +30,6 @@ export const MOCK_PLAN: Plan = {
       reps: SHOULDER_SHRUG_REPS,
     },
     {
-      id: 'cross_body',
-      reason: 'Loosens the back of the shoulder after long stretches of typing.',
-      holdSeconds: 20,
-      sides: 'both',
-    },
-    {
       id: 'side_reach',
       reason: 'Lengthens your sides after sitting still for a long time.',
       holdSeconds: 15,
@@ -47,8 +41,8 @@ export const MOCK_PLAN: Plan = {
 export const MOCK_INSIGHT = 'Your head sits about 12° further forward when you relax.'
 
 export const MOCK_SUMMARY = {
-  completed: 4,
-  total: 5,
+  completed: 3,
+  total: 4,
   inPositionFraction: 0.86,
   nudges: 3,
   recap:

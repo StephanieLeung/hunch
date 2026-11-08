@@ -87,7 +87,7 @@ function StretchCat() {
 
 const STEPS = [
   { title: 'Scan your posture', body: 'Sit tall for a few seconds, then sit the way you usually do. We measure the difference, not some ideal.' },
-  { title: 'Get a plan made for you', body: 'Tell us where it aches. You get four or five stretches, each with a one-line reason.' },
+  { title: 'Get a plan made for you', body: 'Tell us where it aches. You get three or four stretches, each with a one-line reason.' },
   { title: 'Work with a gentle nudge', body: 'A tiny window floats on top of your work. Slouch for a while and it nudges you, kindly.' },
   { title: 'Stretch with a voice coach', body: 'A voice talks you through each stretch while the camera checks your form.' },
 ]

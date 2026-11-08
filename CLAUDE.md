@@ -17,7 +17,7 @@ The loop: **notice the problem → fix it → keep the habit.**
    - **Front view:** the user sits up straight for ~5s (baseline), then sits naturally for ~30s. We measure how far they drift from that baseline. This is the same view work mode uses.
    - **Side view:** the user turns their chair 90° to the camera and repeats a shorter capture (~5s upright, ~10s natural, "look at your screen like you normally would"). This measures forward head posture directly, which the front view can only guess at. See [Side-view scan](#side-view-scan-onboarding-only).
 
-   We also ask where they feel discomfort (neck, shoulders, upper back, wrists). Gemini turns all of this into a plan of 4–5 stretches, each with a one-line reason.
+   We also ask where they feel discomfort (neck, shoulders, upper back, wrists). Gemini turns all of this into a plan of 3–4 stretches, each with a one-line reason (only stretches vision has enabled; `cross_body` is off for now).
 2. **Work mode.** A small always-on-top floating widget (Document Picture-in-Picture) watches posture while they work. It gives a gentle nudge after *sustained* slouching, and a stretch-break reminder every 45–60 min.
 3. **Guided stretch session.** An ElevenLabs voice coaches the user through their plan while an on-screen skeleton shows their form. **The hold timer only counts down while the user is in the correct position.** Voice corrections fire when their form is off.
 
@@ -93,8 +93,12 @@ src/
   pages/(app)/ui.tsx     # UI preview: every coach component with mock data (devOnly in nav)
   pages/(app)/debug.tsx  # vision debug page: tune thresholds, record fixtures (devOnly in nav)
   pages/(app)/(protected)/  # pages that require sign-in
-  schemas/               # (todo) profile, plan, sessions collections
+  pages/(app)/(protected)/scan.tsx  # onboarding: front scan → discomfort → plan, saved to profile + plan
+                         # (side step slots in once calibrateSide() merges)
+  schemas/               # profile, plan, sessions collections (owner-only.ts: each user sees only their own)
   lib/coach-api.ts       # typed client for /api/coach/* (sends the JWT as Bearer)
+  lib/coach-data.ts      # React hooks for the user's own records: useProfile, usePlan, useSaveScan
+  lib/scan-insight.ts    # scan numbers → plan request side field + the one-line insight above the plan
   server/
     coach-routes.ts      # /api/coach/* (plan, intro, summary, tts)
     coach-schemas.ts     # the /api/coach contract: zod request/response schemas, size caps
@@ -103,7 +107,8 @@ src/
     gemini.ts            # Gemini fetch + GEMINI_MODEL
     elevenlabs.ts        # ElevenLabs TTS fetch + model ID (also used by scripts/generate-voice-lines.ts)
     stretch-library.ts   # the single source for stretch IDs, names, instructions, sides, reps. Plain data
-                         # with no imports (not even zod), so the client imports it freely
+                         # with no imports (not even zod), so the client imports it freely.
+                         # DISABLED_STRETCH_IDS mirrors vision's (a test keeps them equal): plans use PLAN_STRETCH_IDS
 scripts/generate-voice-lines.ts
 public/audio/<id>.mp3    # committed
 public/audio/manifest.json  # committed: hash of (text, voice, model) per line, so only changed lines regenerate
@@ -260,9 +265,17 @@ All prompts live in `src/server/prompts.ts`.
 
 Collections (read `/guides/data-storage.md` and `/concepts/permissions.md` first; each user reads and writes only their own records):
 
-- **profile**: baseline metrics (front, plus side-view CVA/headPitch if captured), discomfort areas
-- **plan**: current stretch plan from Gemini
-- **sessions**: date, stretches completed, % of hold time in the correct position, posture nudges during work mode
+- **profile** (one per user): front baseline, front drift summary, side-view change (if captured), discomfort areas
+- **plan** (one per user): current stretch plan from Gemini (or the fallback) and its source
+- **sessions** (many per user; the date is `createdAt`): per-stretch results, % of hold time in the correct position, posture nudges during work mode
+
+How they're set up (`src/schemas/owner-only.ts`):
+
+- `userId` is `userBound` + `immutable` and is the `ownerField`. The server stamps it on create, so never send it.
+- Members **and admins** get `'own'`. The app owner is admin, and `read: true` would show them everyone's rows. Signed-out viewers get nothing.
+- Nested data goes in `{ kind: 'json' }` columns. `put` merges top-level fields only, so a json column is replaced whole.
+- New collections and columns are created on start (restart `dev`, redeploy). Renaming or removing a column isn't migrated, so only add.
+- Read and write through `src/lib/coach-data.ts`, and only mount those hooks when signed in.
 
 ## Ownership
 

@@ -13,7 +13,7 @@
 import { z } from 'zod'
 import type { DriftSummary } from '../vision/calibration'
 import { TTS_MAX_CHARS } from './elevenlabs'
-import { DISCOMFORT_AREAS, HOLD_SECONDS, STRETCH_IDS } from './stretch-library'
+import { DISCOMFORT_AREAS, HOLD_SECONDS, PLAN_STRETCH_IDS, STRETCH_IDS } from './stretch-library'
 
 // ---- Caps -------------------------------------------------------------------
 
@@ -29,8 +29,8 @@ export { TTS_MAX_CHARS }
 export const INTRO_MAX_CHARS = 400
 export const SUMMARY_MAX_CHARS = 600
 
-/** A plan has 4–5 stretches. */
-export const PLAN_STRETCHES = { min: 4, max: 5 } as const
+/** A plan has 3–4 stretches (4 can be coached while cross_body is off, so Gemini still chooses). */
+export const PLAN_STRETCHES = { min: 3, max: 4 } as const
 
 // ---- Helpers ----------------------------------------------------------------
 
@@ -38,7 +38,10 @@ function unique(xs: readonly unknown[]): boolean {
   return new Set(xs).size === xs.length
 }
 
+/** Any library stretch (intro and summary requests). */
 export const StretchIdSchema = z.enum(STRETCH_IDS)
+/** Stretches a new plan may contain: disabled ones are left out. */
+export const PlanStretchIdSchema = z.enum(PLAN_STRETCH_IDS)
 export const DiscomfortAreaSchema = z.enum(DISCOMFORT_AREAS)
 
 /** 0–1, with a little float slack for fractions a client builds up by summing. */
@@ -140,7 +143,7 @@ export type SummaryRequest = z.infer<typeof SummaryRequestSchema>
 // ---- Plan -------------------------------------------------------------------
 
 const GeminiPlanStretchSchema = z.object({
-  id: StretchIdSchema,
+  id: PlanStretchIdSchema,
   reason: z.string().trim().min(1).max(300),
   /** Seconds per side. */
   holdSeconds: z.number().int().min(HOLD_SECONDS.min).max(HOLD_SECONDS.max),
@@ -176,7 +179,7 @@ export type GeminiPlan = z.infer<typeof GeminiPlanSchema>
 export type PlanStretch = z.infer<typeof PlanStretchSchema>
 export type Plan = z.infer<typeof PlanSchema>
 
-/** Sent to Gemini as `responseJsonSchema`. Mirrors GeminiPlanSchema; the stretch IDs are an enum. */
+/** Sent to Gemini as `responseJsonSchema`. Mirrors GeminiPlanSchema; the plan stretch IDs are an enum. */
 export const PLAN_RESPONSE_JSON_SCHEMA = {
   type: 'object',
   properties: {
@@ -187,7 +190,7 @@ export const PLAN_RESPONSE_JSON_SCHEMA = {
       items: {
         type: 'object',
         properties: {
-          id: { type: 'string', enum: [...STRETCH_IDS] },
+          id: { type: 'string', enum: [...PLAN_STRETCH_IDS] },
           reason: {
             type: 'string',
             description: 'One sentence, at most 20 words, telling the user why this stretch helps them.',

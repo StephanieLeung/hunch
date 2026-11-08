@@ -71,7 +71,7 @@ async function postJson<T>(path: string, body: unknown, opts?: CallOptions): Pro
 }
 
 export const coachApi = {
-  /** Personalized 4–5 stretch plan. Always resolves with a plan; `source: 'fallback'` if Gemini wasn't used. */
+  /** Personalized 3–4 stretch plan. Always resolves with a plan; `source: 'fallback'` if Gemini wasn't used. */
   plan: (req: PlanRequest, opts?: CallOptions) => postJson<PlanResponse>('plan', req, opts),
 
   /** Spoken session intro (1–2 sentences). */

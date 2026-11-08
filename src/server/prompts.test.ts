@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { buildIntroPrompt, buildPlanPrompt, buildSummaryPrompt, formatDuration } from './prompts'
-import { STRETCH_IDS } from './stretch-library'
+import { DISABLED_STRETCH_IDS, PLAN_STRETCH_IDS } from './stretch-library'
 import { PLAN_REQUEST, SUMMARY_REQUEST } from './test-fixtures'
 
 describe('buildPlanPrompt', () => {
   const { system, user } = buildPlanPrompt(PLAN_REQUEST)
 
-  it('lists every stretch in the library', () => {
-    for (const id of STRETCH_IDS) expect(system).toContain(`- ${id}:`)
+  it('lists every plan stretch and leaves out disabled ones', () => {
+    for (const id of PLAN_STRETCH_IDS) expect(system).toContain(`- ${id}:`)
+    for (const id of DISABLED_STRETCH_IDS) expect(system).not.toContain(`- ${id}:`)
+  })
+
+  it('asks for the plan size the schema allows', () => {
+    expect(system).toContain('choose 3 or 4 stretches')
   })
 
   it('describes the front-view numbers in words', () => {
@@ -66,7 +71,7 @@ describe('buildSummaryPrompt', () => {
   it('includes completion and form numbers', () => {
     expect(user).toContain('2 of 3 stretches completed in 4 minutes')
     expect(user).toContain('Neck side tilt: completed; in the correct position 85% of the hold; 2 form corrections.')
-    expect(user).toContain('Cross-body shoulder stretch: not completed; in the correct position 30% of the hold')
+    expect(user).toContain('Overhead side reach: not completed; in the correct position 30% of the hold')
   })
 
   it('reports reps for rep stretches', () => {

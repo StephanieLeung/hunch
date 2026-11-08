@@ -28,7 +28,7 @@ export const GEMINI_PLAN: GeminiPlan = {
     { id: 'neck_tilt', reason: 'Your head drifts forward when you relax.', holdSeconds: 25 },
     { id: 'chest_opener', reason: 'Opens the chest that rounds as you lean in.', holdSeconds: 20 },
     { id: 'shoulder_shrug', reason: 'Releases the shoulder tension you reported.', holdSeconds: 20 },
-    { id: 'cross_body', reason: 'Loosens the back of your shoulders.', holdSeconds: 30 },
+    { id: 'side_reach', reason: 'Stretches the sides that stiffen while you sit.', holdSeconds: 30 },
   ],
   summary: 'Your neck drops about 15% when you relax, so we start there.',
 }
@@ -37,7 +37,7 @@ export const SUMMARY_REQUEST: SummaryRequest = {
   stretches: [
     { id: 'neck_tilt', completed: true, inPositionFraction: 0.85, corrections: 2 },
     { id: 'shoulder_shrug', completed: true, inPositionFraction: 1, corrections: 0, reps: 10 },
-    { id: 'cross_body', completed: false, inPositionFraction: 0.3, corrections: 4 },
+    { id: 'side_reach', completed: false, inPositionFraction: 0.3, corrections: 4 },
   ],
   durationSeconds: 250,
   workMode: { minutes: 52, nudges: 3 },

@@ -4,13 +4,14 @@ import {
   INTRO_MAX_CHARS,
   IntroRequestSchema,
   PLAN_RESPONSE_JSON_SCHEMA,
+  PLAN_STRETCHES,
   PlanRequestSchema,
   SUMMARY_MAX_CHARS,
   SummaryRequestSchema,
   TTS_MAX_CHARS,
   TtsRequestSchema,
 } from './coach-schemas'
-import { HOLD_SECONDS, STRETCH_IDS } from './stretch-library'
+import { HOLD_SECONDS, PLAN_STRETCH_IDS } from './stretch-library'
 import { FRONT, GEMINI_PLAN, PLAN_REQUEST, SUMMARY_REQUEST } from './test-fixtures'
 
 describe('PlanRequestSchema', () => {
@@ -70,14 +71,20 @@ describe('GeminiPlanSchema', () => {
     expect(GeminiPlanSchema.safeParse(GEMINI_PLAN).success).toBe(true)
   })
 
+  it('accepts 3 stretches', () => {
+    const three = ['neck_tilt', 'side_reach', 'chest_opener'].map((id) => stretch(id))
+    expect(GeminiPlanSchema.safeParse({ stretches: three, summary: 'ok' }).success).toBe(true)
+  })
+
   it.each([
-    ['3 stretches', ['neck_tilt', 'side_reach', 'chest_opener'].map((id) => stretch(id))],
-    ['6 stretches', [...STRETCH_IDS, 'neck_tilt'].map((id) => stretch(id))],
+    ['2 stretches', ['neck_tilt', 'side_reach'].map((id) => stretch(id))],
+    ['5 stretches', [...PLAN_STRETCH_IDS, 'neck_tilt'].map((id) => stretch(id))],
     ['an unknown ID', ['neck_tilt', 'side_reach', 'chest_opener', 'wrist_roll'].map((id) => stretch(id))],
-    ['duplicate IDs', ['neck_tilt', 'neck_tilt', 'chest_opener', 'cross_body'].map((id) => stretch(id))],
-    ['a 5s hold', [stretch('neck_tilt', 5), stretch('side_reach'), stretch('chest_opener'), stretch('cross_body')]],
-    ['a 120s hold', [stretch('neck_tilt', 120), stretch('side_reach'), stretch('chest_opener'), stretch('cross_body')]],
-    ['a fractional hold', [stretch('neck_tilt', 20.5), stretch('side_reach'), stretch('chest_opener'), stretch('cross_body')]],
+    ['a disabled stretch', ['neck_tilt', 'side_reach', 'chest_opener', 'cross_body'].map((id) => stretch(id))],
+    ['duplicate IDs', ['neck_tilt', 'neck_tilt', 'chest_opener', 'side_reach'].map((id) => stretch(id))],
+    ['a 5s hold', [stretch('neck_tilt', 5), stretch('side_reach'), stretch('chest_opener')]],
+    ['a 120s hold', [stretch('neck_tilt', 120), stretch('side_reach'), stretch('chest_opener')]],
+    ['a fractional hold', [stretch('neck_tilt', 20.5), stretch('side_reach'), stretch('chest_opener')]],
   ])('rejects %s', (_, stretches) => {
     expect(GeminiPlanSchema.safeParse({ stretches, summary: 'ok' }).success).toBe(false)
   })
@@ -90,13 +97,14 @@ describe('GeminiPlanSchema', () => {
 describe('PLAN_RESPONSE_JSON_SCHEMA', () => {
   const items = PLAN_RESPONSE_JSON_SCHEMA.properties.stretches.items
 
-  it('lists exactly the library IDs as an enum', () => {
-    expect(items.properties.id.enum).toEqual([...STRETCH_IDS])
+  it('lists exactly the plan stretch IDs as an enum (no disabled ones)', () => {
+    expect(items.properties.id.enum).toEqual([...PLAN_STRETCH_IDS])
+    expect(items.properties.id.enum).not.toContain('cross_body')
   })
 
   it('matches the zod bounds', () => {
-    expect(PLAN_RESPONSE_JSON_SCHEMA.properties.stretches.minItems).toBe(4)
-    expect(PLAN_RESPONSE_JSON_SCHEMA.properties.stretches.maxItems).toBe(5)
+    expect(PLAN_RESPONSE_JSON_SCHEMA.properties.stretches.minItems).toBe(PLAN_STRETCHES.min)
+    expect(PLAN_RESPONSE_JSON_SCHEMA.properties.stretches.maxItems).toBe(PLAN_STRETCHES.max)
     expect(items.properties.holdSeconds.minimum).toBe(HOLD_SECONDS.min)
     expect(items.properties.holdSeconds.maximum).toBe(HOLD_SECONDS.max)
   })

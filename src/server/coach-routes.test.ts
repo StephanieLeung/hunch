@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AppContext, Env } from '../../worker'
 import type { PlanResponse, TextResponse } from './coach-schemas'
 import { registerCoachRoutes } from './coach-routes'
-import { ELEVENLABS_MODEL_ID } from './elevenlabs'
+import { ELEVENLABS_MODEL_ID, VOICE_SETTINGS } from './elevenlabs'
 import { GEMINI_MODEL } from './gemini'
-import { STRETCH_IDS } from './stretch-library'
+import { PLAN_STRETCH_IDS } from './stretch-library'
 import { GEMINI_PLAN, PLAN_REQUEST, SUMMARY_REQUEST } from './test-fixtures'
 
 const GEMINI_KEY = 'test-gemini-key'
@@ -120,7 +120,7 @@ describe('POST /api/coach/plan', () => {
     const sent = JSON.parse(String(init?.body))
     expect(sent.generationConfig.responseMimeType).toBe('application/json')
     expect(sent.generationConfig.responseJsonSchema.properties.stretches.items.properties.id.enum).toEqual([
-      ...STRETCH_IDS,
+      ...PLAN_STRETCH_IDS,
     ])
     expect(sent.contents[0].parts[0].text).toContain('Slouched 42% of the time')
   })
@@ -128,10 +128,14 @@ describe('POST /api/coach/plan', () => {
   it.each([
     ['garbage text', 'not json at all {'],
     ['the wrong shape', JSON.stringify({ hello: 'world' })],
-    ['too few stretches', JSON.stringify({ ...GEMINI_PLAN, stretches: GEMINI_PLAN.stretches.slice(0, 3) })],
+    ['too few stretches', JSON.stringify({ ...GEMINI_PLAN, stretches: GEMINI_PLAN.stretches.slice(0, 2) })],
     [
       'duplicate stretches',
       JSON.stringify({ ...GEMINI_PLAN, stretches: [...GEMINI_PLAN.stretches.slice(0, 3), GEMINI_PLAN.stretches[0]] }),
+    ],
+    [
+      'a disabled stretch',
+      JSON.stringify({ ...GEMINI_PLAN, stretches: [...GEMINI_PLAN.stretches.slice(0, 3), { id: 'cross_body', reason: 'x', holdSeconds: 20 }] }),
     ],
     [
       'an invented stretch',
@@ -240,7 +244,11 @@ describe('POST /api/coach/tts', () => {
     const [url, init] = fetchMock.mock.calls[0]
     expect(String(url)).toContain(`/v1/text-to-speech/${VOICE_ID}`)
     expect(new Headers(init?.headers).get('xi-api-key')).toBe(ELEVEN_KEY)
-    expect(JSON.parse(String(init?.body))).toEqual({ text: 'Nice work today.', model_id: ELEVENLABS_MODEL_ID })
+    expect(JSON.parse(String(init?.body))).toEqual({
+      text: 'Nice work today.',
+      model_id: ELEVENLABS_MODEL_ID,
+      voice_settings: VOICE_SETTINGS,
+    })
   })
 
   it('rejects text over the cap', async () => {

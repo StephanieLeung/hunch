@@ -18,7 +18,15 @@ export interface ViewOptions {
   skeleton: boolean
   /** Selfie view. Detection always runs on the unmirrored frames; this is display only. */
   mirrored: boolean
+  /**
+   * `contain`: full frame at its natural height. `cover`: fill the parent (which needs a
+   * height) and crop like object-fit: cover. The canvas has the video's size and the same
+   * fit, so the skeleton crops identically and stays aligned.
+   */
+  fit: 'contain' | 'cover'
 }
+
+export const DEFAULT_VIEW_OPTIONS: ViewOptions = { skeleton: true, mirrored: true, fit: 'contain' }
 
 export interface VisionView {
   readonly element: HTMLDivElement
@@ -27,10 +35,7 @@ export interface VisionView {
   draw(landmarks: readonly Landmark[] | null, color?: string): void
 }
 
-export function createVisionView(
-  video: HTMLVideoElement,
-  initial: ViewOptions = { skeleton: true, mirrored: true },
-): VisionView {
+export function createVisionView(video: HTMLVideoElement, initial: ViewOptions = DEFAULT_VIEW_OPTIONS): VisionView {
   let options = { ...initial }
 
   const element = document.createElement('div')
@@ -60,6 +65,11 @@ export function createVisionView(
     video.style.transform = flip
     canvas.style.transform = flip
     canvas.style.display = options.skeleton ? 'block' : 'none'
+    const cover = options.fit === 'cover'
+    element.style.height = cover ? '100%' : ''
+    video.style.height = cover ? '100%' : 'auto'
+    video.style.objectFit = cover ? 'cover' : ''
+    canvas.style.objectFit = cover ? 'cover' : ''
   }
   applyOptions()
 

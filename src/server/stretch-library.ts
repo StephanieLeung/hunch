@@ -12,6 +12,16 @@
 export const STRETCH_IDS = ['neck_tilt', 'side_reach', 'chest_opener', 'cross_body', 'shoulder_shrug'] as const
 export type StretchId = (typeof STRETCH_IDS)[number]
 
+/**
+ * Stretches the camera can't coach reliably yet, so no plan includes them. Mirrors
+ * DISABLED_STRETCH_IDS in src/vision/stretches/index.ts (a test keeps them equal).
+ * Their entries below stay, so re-enabling one is deleting its ID here and there.
+ */
+export const DISABLED_STRETCH_IDS: readonly StretchId[] = ['cross_body']
+
+/** What a plan can contain: Gemini's enum, the prompt's library and the fallback plan. */
+export const PLAN_STRETCH_IDS: readonly StretchId[] = STRETCH_IDS.filter((id) => !DISABLED_STRETCH_IDS.includes(id))
+
 /** Where the user says they feel discomfort (onboarding checkboxes). */
 export const DISCOMFORT_AREAS = ['neck', 'shoulders', 'upper_back', 'wrists'] as const
 export type DiscomfortArea = (typeof DISCOMFORT_AREAS)[number]

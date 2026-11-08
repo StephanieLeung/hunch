@@ -37,7 +37,7 @@ import { createCalibrationTask, type CalibrationHandle, type CalibrationOptions 
 import { createStretchTask, type StretchHandle, type StretchOptions, type StretchTask } from './tasks/stretch'
 import { createWorkModeTask, type WorkModeHandle, type WorkModeOptions } from './tasks/work-mode'
 import type { EngineFrame, FrameTask } from './types'
-import { createVisionView, SKELETON_COLORS, type ViewOptions, type VisionView } from './view'
+import { createVisionView, DEFAULT_VIEW_OPTIONS, SKELETON_COLORS, type ViewOptions, type VisionView } from './view'
 
 export type EngineStatus = 'idle' | 'starting' | 'running' | 'error'
 
@@ -99,7 +99,7 @@ export function createVisionEngine({
   /** Bumped by start() and stop(), so a start() that finishes after stop() doesn't flip back to running. */
   let startGeneration = 0
   let view: VisionView | null = null
-  let viewOptions: ViewOptions = { skeleton: true, mirrored: true }
+  let viewOptions: ViewOptions = DEFAULT_VIEW_OPTIONS
 
   function setStatus(next: EngineStatus) {
     if (next === status) return
