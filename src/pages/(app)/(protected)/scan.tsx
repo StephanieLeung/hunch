@@ -1,14 +1,17 @@
 /**
- * Posture scan (onboarding): front scan → discomfort → plan, saved to the
- * user's profile and plan collections. Signed-in only: the plan route costs
- * money (CLAUDE.md rule 7).
+ * Posture scan (onboarding): upright baseline → discomfort → starter plan,
+ * saved to the user's profile and plan collections. Signed-in only: the plan
+ * route costs money (CLAUDE.md rule 7).
+ *
+ * The scan is just "sit up straight" for a few seconds: the baseline that work
+ * mode and stretches compare against. How the user really sits is measured
+ * later, in work mode, which rebuilds the plan from that (usePersonalizePlan).
+ * So this plan comes from the discomfort areas alone, and the profile's drift
+ * stays null until then.
  *
  * The camera and pose detection run in this browser; only numbers (baseline,
- * drift summary, discomfort areas) go to /api/coach/plan and the database
- * (rule 1). The camera turns off as soon as the scan is done.
- *
- * Front view only: the side-view scan is out of scope for now (it waits on
- * feat/side-view-scan), so the step bar leaves it out.
+ * discomfort areas) go to /api/coach/plan and the database (rule 1). The camera
+ * turns off as soon as the scan is done. Front view only (no side scan).
  */
 
 import { useEffect, useRef, useState } from 'react'
@@ -29,25 +32,17 @@ import {
 import { DEBUG_OVERLAY } from '@/config'
 import { CoachApiError, coachApi, type PlanResponse } from '@/lib/coach-api'
 import { useSaveScan } from '@/lib/coach-data'
-import { scanInsight } from '@/lib/scan-insight'
-import type { SideChange } from '@/server/coach-schemas'
+import { STARTER_PLAN_INSIGHT } from '@/lib/scan-insight'
 import { VISION } from '@/vision/config'
-import { useVisionEngine, useVisionSnapshot, VisionView, type Baseline, type DriftSummary } from '@/vision/engine'
+import { useVisionEngine, useVisionSnapshot, VisionView, type Baseline } from '@/vision/engine'
 
 type Step = Extract<OnboardingStepId, 'front' | 'discomfort' | 'plan'>
 type Capture = 'idle' | 'capturing' | 'failed' | 'done'
 
-/** Steps this flow doesn't run (the side scan, until it's built): left out of the step bar. */
-const HIDDEN: OnboardingStepId[] = ['side']
-
-const PHASE_COPY = {
-  upright: { prompt: 'Sit up straight', detail: 'Tall and comfortable, shoulders relaxed.', totalMs: VISION.calibration.uprightMs },
-  natural: { prompt: 'Now sit naturally and work', detail: 'Type, read, scroll. Just be yourself.', totalMs: VISION.calibration.naturalMs },
-} as const
-
-interface FrontScan {
-  baseline: Baseline
-  drift: DriftSummary
+const UPRIGHT_COPY = {
+  prompt: 'Sit up straight',
+  detail: 'Tall and comfortable, shoulders relaxed.',
+  totalMs: VISION.calibration.uprightMs,
 }
 
 const SAVE_ERROR = "We couldn't save your plan to your account. Try again."
@@ -64,9 +59,7 @@ export default function ScanPage() {
 
   const [step, setStep] = useState<Step>('front')
   const [capture, setCapture] = useState<Capture>('idle')
-  const [front, setFront] = useState<FrontScan | null>(null)
-  /** Side-view change; stays null until the side scan exists (or when it's skipped). */
-  const [side] = useState<SideChange | null>(null)
+  const [baseline, setBaseline] = useState<Baseline | null>(null)
   const [areas, setAreas] = useState<DiscomfortArea[]>([])
   const [planRes, setPlanRes] = useState<PlanResponse | null>(null)
   const [building, setBuilding] = useState(false)
@@ -82,14 +75,15 @@ export default function ScanPage() {
 
   // ~10×/s: the running capture's phase and time left, for the prompt and countdown ring.
   const live = useVisionSnapshot(engine, () => engine.active.calibration?.state ?? null)
-  const livePhase = live && (live.phase === 'upright' || live.phase === 'natural') ? live.phase : null
+  const capturingUpright = live?.phase === 'upright'
 
   function startCapture() {
     setCapture('capturing')
-    const cal = engine.calibrate()
+    // Baseline only: work mode measures how they really sit.
+    const cal = engine.calibrate({ uprightOnly: true })
     void cal.result.then((outcome) => {
       if (outcome.status === 'done') {
-        setFront({ baseline: outcome.baseline, drift: outcome.drift })
+        setBaseline(outcome.baseline)
         setCapture('done')
         // Nothing else needs the camera: turn it off now.
         vision.stop()
@@ -100,7 +94,7 @@ export default function ScanPage() {
   }
 
   async function buildPlan() {
-    if (!front) return
+    if (!baseline) return
     setStep('plan')
     setError(null)
     setBuilding(true)
@@ -112,16 +106,15 @@ export default function ScanPage() {
       // Keep a plan we already paid for: a retry after a failed save doesn't call Gemini again.
       let res = planRes
       if (!res) {
-        res = await coachApi.plan(
-          { front: front.drift, side: side ?? undefined, discomfortAreas: areas },
-          { signal: abort.signal },
-        )
+        // No posture numbers yet: a starter plan from the areas. Work mode personalizes it.
+        res = await coachApi.plan({ discomfortAreas: areas }, { signal: abort.signal })
         setPlanRes(res)
       }
       stage = 'save'
       if (!saver.ready) throw new Error('Still connecting to your account.')
       await saver.save(
-        { baseline: front.baseline, drift: front.drift, side, discomfortAreas: areas },
+        // drift: null = not personalized from work mode yet.
+        { baseline, drift: null, driftFrom: null, side: null, discomfortAreas: areas },
         { ...res.plan, source: res.source },
       )
       if (abortRef.current === abort) setSaved(true)
@@ -138,7 +131,7 @@ export default function ScanPage() {
     abortRef.current = null
     setStep('front')
     setCapture('idle')
-    setFront(null)
+    setBaseline(null)
     setPlanRes(null)
     setBuilding(false)
     setSaved(false)
@@ -150,7 +143,7 @@ export default function ScanPage() {
     if (vision.status === 'error') return 'blocked'
     if (vision.status !== 'running') return 'starting'
     if (capture === 'failed') return 'failed'
-    if (capture === 'capturing' && livePhase) return 'capturing'
+    if (capture === 'capturing' && capturingUpright) return 'capturing'
     return 'live'
   }
 
@@ -170,15 +163,15 @@ export default function ScanPage() {
     )
   }
 
-  const steps = onboardingSteps(step).filter((s) => !HIDDEN.includes(s.id))
+  const steps = onboardingSteps(step)
 
   if (step === 'front') {
-    const copy = livePhase ? PHASE_COPY[livePhase] : null
+    const copy = capturingUpright ? UPRIGHT_COPY : null
     return (
       <OnboardingShell
         steps={steps}
-        title="Front scan"
-        description="Sit facing your screen. First sit up tall for a few seconds, then just work like you normally do. We measure the difference, not some ideal."
+        title="Posture scan"
+        description="Sit facing your screen and sit up tall for a few seconds. That's your own upright posture: work mode compares you with it, not with some ideal."
         footer={frontActions()}
       >
         <div className="mx-auto w-full max-w-3xl">
@@ -241,7 +234,7 @@ export default function ScanPage() {
         <div className="flex flex-col gap-3">
           <PlanView
             plan={plan}
-            insight={scanInsight(front?.drift, side)}
+            insight={STARTER_PLAN_INSIGHT}
             actions={
               <>
                 <Button variant="outline" onClick={redo}>

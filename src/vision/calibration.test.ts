@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   baselineFromSamples,
+  createDriftAccumulator,
   createFrontCalibration,
   median,
   summarizeDrift,
@@ -50,6 +51,21 @@ describe('summarizeDrift', () => {
     expect(d.samples).toBe(0)
     expect(d.slouchFraction).toBe(0)
     expect(d.metrics.neckRatio).toEqual({ meanDeviation: 0, maxDeviation: 0, fractionPast: 0 })
+  })
+})
+
+describe('createDriftAccumulator', () => {
+  it('matches summarizeDrift sample for sample, readable at any point', () => {
+    const slouched = { ...base, neckRatio: 0.7 }
+    const samples = [base, slouched, base, slouched, slouched]
+    const acc = createDriftAccumulator(base)
+    expect(acc.summary().samples).toBe(0)
+    samples.forEach((s, i) => {
+      acc.add(s)
+      expect(acc.summary()).toEqual(summarizeDrift(samples.slice(0, i + 1), base))
+    })
+    expect(acc.samples).toBe(5)
+    expect(acc.baseline).toBe(base)
   })
 })
 

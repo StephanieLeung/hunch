@@ -13,13 +13,22 @@ function areaPhrase(areas: DiscomfortArea[]): string {
  * Shown while /api/coach/plan runs. The screen that triggers it keeps its
  * button disabled (Button `loading`) until the plan or the fallback arrives.
  */
-export function BuildingPlan({ areas = [] }: { areas?: DiscomfortArea[] }) {
+export function BuildingPlan({
+  areas = [],
+  title = 'Building your plan',
+  detail,
+}: {
+  areas?: DiscomfortArea[]
+  title?: string
+  /** Replaces the default line under the title. */
+  detail?: string
+}) {
   return (
     <div className="flex flex-col items-center gap-4 rounded-3xl border-2 border-border bg-card px-6 py-10 text-center" role="status">
       <Cat pose="neck_tilt" className="size-32 motion-safe:animate-[cat-think_2.4s_ease-in-out_infinite]" />
-      <p className="font-display text-3xl leading-tight font-bold text-foreground">Building your plan</p>
+      <p className="font-display text-3xl leading-tight font-bold text-foreground">{title}</p>
       <p className="max-w-sm text-sm text-muted-foreground">
-        Picking stretches for {areaPhrase(areas)} from your scan. This takes a few seconds.
+        {detail ?? `Picking stretches for ${areaPhrase(areas)} from your scan. This takes a few seconds.`}
       </p>
       <span className="flex gap-1.5" aria-hidden>
         {[0, 1, 2].map((i) => (

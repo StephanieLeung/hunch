@@ -16,8 +16,14 @@ export interface ProfileData {
   userId?: string
   /** Front-view upright baseline (smoothed metrics). Work mode and stretches compare against it. */
   baseline: Baseline
-  /** Front-view drift while sitting naturally: the numbers the plan was built from. */
+  /** Front-view drift: the numbers the current plan was built from (null for a starter plan). */
   drift: DriftSummary | null
+  /**
+   * 'work' once work mode has personalized the plan from real work; null after a scan. Missing
+   * on profiles saved before this column (their drift came from the old "sit naturally" scan),
+   * which counts as not personalized, so they get one rebuild too.
+   */
+  driftFrom?: 'work' | null
   /** Side-view change (upright → natural), or null when the side scan was skipped. */
   side: SideChange | null
   discomfortAreas: DiscomfortArea[]
@@ -29,6 +35,7 @@ export const profileSchema: CollectionSchema = {
     USER_ID_COLUMN,
     jsonColumn('baseline'),
     jsonColumn('drift'),
+    jsonColumn('driftFrom'),
     jsonColumn('side'),
     jsonColumn('discomfortAreas'),
   ],

@@ -91,6 +91,26 @@ describe('static lines', () => {
     expect(fake.log).toEqual(['play /audio/nudge.slouch.mp3'])
   })
 
+  it('cuts off the current line and the queue for an interrupt line, without speaking the cut one', async () => {
+    const fake = fakeBackend()
+    const voice = createVoicePlayer({ mode: 'browser', backend: fake.backend })
+    void voice.play('session.hold')
+    void voice.play('session.good_form') // queued, then dropped
+    await flush()
+    void voice.play('countdown.3', { interrupt: true })
+    await flush()
+    void voice.play('countdown.2', { interrupt: true }) // "Three" still playing: cut, not skipped
+    await flush()
+    expect(fake.log).toEqual([
+      'play /audio/session.hold.mp3',
+      'cancel',
+      'play /audio/countdown.3.mp3',
+      'cancel',
+      'play /audio/countdown.2.mp3',
+    ])
+    expect(fake.maxActive).toBe(1)
+  })
+
   it('skips unknown ids', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const fake = fakeBackend()

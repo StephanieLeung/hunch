@@ -1,7 +1,9 @@
 /**
  * Calibration: collect metrics while the user sits up straight → baseline
- * (per-metric median, robust to the odd bad frame). Then collect while they
- * sit naturally → drift summary (numbers only) for the Gemini plan.
+ * (per-metric median, robust to the odd bad frame). Then, optionally, collect
+ * while they sit naturally → drift summary (numbers only) for the Gemini plan.
+ * Onboarding captures the baseline only; work mode builds the drift summary
+ * from real work with createDriftAccumulator.
  *
  * `createCapture` runs that two-phase flow frame by frame. It's generic over
  * the sample type so the side-view scan can reuse it with side metrics;
@@ -44,32 +46,58 @@ export interface DriftSummary {
   metrics: Record<SlouchMetricKey, MetricDrift>
 }
 
+/**
+ * Streaming drift summary: add samples one at a time, read the summary any time. Work mode
+ * feeds it every readable frame, so the plan can be built from real work instead of a short
+ * "sit naturally" capture. Memory stays constant however long it runs (sums and counts only).
+ */
+export interface DriftAccumulator {
+  readonly baseline: Baseline
+  readonly samples: number
+  add(sample: PostureMetrics): void
+  summary(): DriftSummary
+}
+
+export function createDriftAccumulator(baseline: Baseline, cfg: SlouchConfig = VISION.slouch): DriftAccumulator {
+  let n = 0
+  let slouched = 0
+  const sum = mapByMetric(() => 0)
+  const max = mapByMetric(() => 0)
+  const past = mapByMetric(() => 0)
+
+  return {
+    baseline,
+    get samples() {
+      return n
+    },
+    add(sample) {
+      const d = deviations(sample, baseline)
+      const reasons = pastThreshold(d, cfg)
+      n++
+      if (reasons.length) slouched++
+      for (const k of SLOUCH_METRICS) {
+        sum[k] += d[k]
+        max[k] = Math.max(max[k], d[k])
+      }
+      for (const k of reasons) past[k]++
+    },
+    summary() {
+      const frac = (count: number) => (n ? count / n : 0)
+      const metrics = mapByMetric((k) => ({ meanDeviation: frac(sum[k]), maxDeviation: max[k], fractionPast: frac(past[k]) }))
+      return { samples: n, slouchFraction: frac(slouched), metrics }
+    },
+  }
+}
+
 /** Drift of the natural-sitting samples from the upright baseline (numbers only, for the plan). */
 export function summarizeDrift(
   samples: readonly PostureMetrics[],
   baseline: Baseline,
   cfg: SlouchConfig = VISION.slouch,
 ): DriftSummary {
-  const n = samples.length
-  const sum = mapByMetric(() => 0)
-  const max = mapByMetric(() => 0)
-  const past = mapByMetric(() => 0)
-  let slouched = 0
-
-  for (const s of samples) {
-    const d = deviations(s, baseline)
-    const reasons = pastThreshold(d, cfg)
-    if (reasons.length) slouched++
-    for (const k of SLOUCH_METRICS) {
-      sum[k] += d[k]
-      max[k] = Math.max(max[k], d[k])
-    }
-    for (const k of reasons) past[k]++
-  }
-
-  const frac = (count: number) => (n ? count / n : 0)
-  const metrics = mapByMetric((k) => ({ meanDeviation: frac(sum[k]), maxDeviation: max[k], fractionPast: frac(past[k]) }))
-  return { samples: n, slouchFraction: frac(slouched), metrics }
+  const acc = createDriftAccumulator(baseline, cfg)
+  for (const s of samples) acc.add(s)
+  return acc.summary()
 }
 
 function mapByMetric<V>(fn: (k: SlouchMetricKey) => V): Record<SlouchMetricKey, V> {

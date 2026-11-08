@@ -3,23 +3,31 @@
  * posture while the user works in other tabs and apps. After a sustained slouch
  * it nudges by voice, and it calls a stretch break every WORK_MODE.breakEveryMs.
  *
- * The camera video lives in the PiP window, hidden behind the widget. Detection
- * is paced by that window's animation frames (it stays visible, so they keep
- * coming while this tab is hidden). `?pipcam=1` shows the camera instead, in
- * case hidden detection ever stalls. The video never leaves the browser.
+ * The camera video lives in the PiP window. Detection is paced by that window's
+ * animation frames (it stays visible, so they keep coming while this tab is
+ * hidden). By default the video is hidden behind the widget and the cat shows
+ * posture; the camera toggle (in the widget and on this page, remembered per
+ * browser; `?pipcam=1` forces it on) shows it in a camera frame with live slouch
+ * detection. The video never leaves the browser.
  *
  * The break hands off to /session with the work-mode numbers for the summary.
+ *
+ * The plan from onboarding is a starter plan (discomfort areas only). After
+ * WORK_MODE.personalizeAfterMs of tracked work, the drift work mode measured
+ * rebuilds it once (usePersonalizePlan), and this page shows the new plan.
  */
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { LoaderCircle, Sparkles, Video, VideoOff } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button, buttonVariants } from '@/components/ui'
-import { Cat, WorkWidget, formatClock, formatMinutes } from '@/components/coach'
+import { Cat, WorkReport, WorkWidget, formatClock, formatMinutes, type WidgetNotice } from '@/components/coach'
 import { ScanFirst } from '@/components/ScanFirst'
-import { DEBUG_OVERLAY, PIP_CAMERA, VOICE_MODE } from '@/config'
+import { DEBUG_OVERLAY, VOICE_MODE } from '@/config'
 import { APP_NAME } from '@/constants'
-import { useProfile } from '@/lib/coach-data'
+import { useProfile, type ProfileData } from '@/lib/coach-data'
+import { usePersonalizePlan } from '@/lib/use-personalize-plan'
 import { cn } from '@/lib/utils'
 import {
   createCameraSource,
@@ -27,9 +35,12 @@ import {
   useVisionSnapshot,
   VisionView,
   type Baseline,
+  type DriftSummary,
   type VisionEngine,
 } from '@/vision/engine'
+import { VISION } from '@/vision/config'
 import { useVoicePlayer } from '@/voice/use-voice-player'
+import { useCameraPreference } from '@/workmode/camera-preference'
 import { WORK_MODE } from '@/workmode/config'
 import { requestNotificationPermission, showNotification } from '@/workmode/notify'
 import { usePipWindow } from '@/workmode/use-pip-window'
@@ -39,11 +50,13 @@ export default function WorkPage() {
   const { status, record } = useProfile()
   if (status === 'loading') return null
   const baseline = record?.data.baseline ?? null
-  if (!baseline) return <ScanFirst reason="Work mode compares you with your own upright posture, so it needs your scan." />
-  return <WorkMode baseline={baseline} />
+  if (!record || !baseline) {
+    return <ScanFirst reason="Work mode compares you with your own upright posture, so it needs your scan." />
+  }
+  return <WorkMode baseline={baseline} profile={record.data} />
 }
 
-function WorkMode({ baseline }: { baseline: Baseline }) {
+function WorkMode({ baseline, profile }: { baseline: Baseline; profile: ProfileData }) {
   const navigate = useNavigate()
   // Detection paced by the window, not the (hidden) video: see the header.
   const [source] = useState(() => createCameraSource({ driver: 'window' }))
@@ -54,6 +67,10 @@ function WorkMode({ baseline }: { baseline: Baseline }) {
   /** No floating window (unsupported or refused): the widget and camera run on this page. */
   const [inline, setInline] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** How they sat, captured when work mode stops (numbers only), for the report. */
+  const [stoppedDrift, setStoppedDrift] = useState<DriftSummary | null>(null)
+  /** Camera shown in the widget (remembered per browser; ?pipcam=1 forces it on). */
+  const [cameraOn, toggleCamera] = useCameraPreference()
 
   const closeNotification = useRef<() => void>(() => {})
   const startBreakRef = useRef<() => void>(() => {})
@@ -71,8 +88,47 @@ function WorkMode({ baseline }: { baseline: Baseline }) {
     },
   })
 
-  // Hidden behind the widget: crop to fill, and skip drawing a skeleton nobody sees.
-  useEffect(() => engine.setViewOptions({ fit: 'cover', skeleton: PIP_CAMERA }), [engine])
+  // Once enough work is tracked, rebuild the starter plan from how they actually sat.
+  const personalized = usePersonalizePlan({ work, profile })
+
+  // Say so when the plan is rebuilt: in the widget (where the user is looking), on this page,
+  // and as a notification (this tab is usually hidden).
+  const [planJustUpdated, setPlanJustUpdated] = useState(false)
+  useEffect(() => {
+    if (personalized.status !== 'done') return
+    setPlanJustUpdated(true)
+    // Heard even when nobody's looking at the widget or this tab.
+    void voice.play('plan.updated')
+    const close = showNotification('Your plan is updated', {
+      body: personalized.insight ?? 'Hunch tailored your stretches to how you sat.',
+      tag: 'hunch-plan',
+      onClick: () => document.getElementById('work-report')?.scrollIntoView({ behavior: 'smooth' }),
+    })
+    const t = window.setTimeout(() => setPlanJustUpdated(false), WORK_MODE.planNoticeMs)
+    return () => {
+      window.clearTimeout(t)
+      close()
+    }
+  }, [personalized.status, personalized.insight, voice])
+  const widgetNotice: WidgetNotice | undefined =
+    personalized.status === 'building'
+      ? { kind: 'working', text: 'Tailoring your plan…' }
+      : planJustUpdated
+        ? { kind: 'done', text: 'Plan updated' }
+        : undefined
+
+  // Crop to fill the frame; draw the skeleton only when the camera is shown.
+  useEffect(() => engine.setViewOptions({ fit: 'cover', skeleton: cameraOn }), [engine, cameraOn])
+
+  // Live slouch detection for the camera view: how close the current bad stretch is to a nudge.
+  const detection = useVisionSnapshot(
+    engine,
+    () => {
+      const s = engine.active.workMode?.state
+      return s ? { nudgeProgress: Math.min(1, s.badForMs / VISION.slouch.sustainMs) } : null
+    },
+    200,
+  )
 
   // Closing the PiP window stops work mode (detection can't run without it).
   const pipWasOpen = useRef(false)
@@ -89,6 +145,7 @@ function WorkMode({ baseline }: { baseline: Baseline }) {
 
   async function start() {
     setError(null)
+    setStoppedDrift(null)
     // Asking doesn't wait for an answer. Then the PiP window, before any other await: it
     // needs this click's user activation, which the camera and model loading would outlast.
     void requestNotificationPermission()
@@ -113,12 +170,16 @@ function WorkMode({ baseline }: { baseline: Baseline }) {
 
   function stop() {
     closeNotification.current()
+    const drift = work.drift()
+    // Too few readable frames to say how they sat: no report.
+    setStoppedDrift(drift && drift.samples >= VISION.calibration.minSamples ? drift : null)
     work.stop()
     pip.close()
   }
 
   function startBreak() {
-    const handoff: SessionHandoff = { workMode: work.stats() }
+    // A rebuild still running keeps going after this page unmounts; /session waits for it.
+    const handoff: SessionHandoff = { workMode: work.stats(), planRebuilding: personalized.status === 'building' }
     stop()
     window.focus()
     navigate('/session', { state: handoff })
@@ -136,7 +197,7 @@ function WorkMode({ baseline }: { baseline: Baseline }) {
   const togglePause = () => (work.phase === 'paused' ? void work.resume() : work.pause())
 
   const widget = (
-    <WidgetWithCamera engine={engine} fill={!!pip.window}>
+    <WidgetWithCamera engine={engine} fill={!!pip.window} cameraOn={cameraOn}>
       <WorkWidget
         className="h-full w-full"
         status={work.status}
@@ -146,6 +207,11 @@ function WorkMode({ baseline }: { baseline: Baseline }) {
         onStop={stop}
         onStartBreak={startBreak}
         onSnooze={snooze}
+        camera={<VisionView engine={engine} className="size-full" />}
+        cameraOn={cameraOn}
+        onCameraToggle={toggleCamera}
+        nudgeProgress={detection?.nudgeProgress}
+        notice={widgetNotice}
       />
     </WidgetWithCamera>
   )
@@ -217,18 +283,30 @@ function WorkMode({ baseline }: { baseline: Baseline }) {
             </div>
           </div>
 
+          <PlanRebuild status={personalized.status} insight={personalized.insight} />
+
           <dl className="grid grid-cols-3 gap-3">
             <Stat label="At your desk" value={formatMinutes(work.trackedMs)} />
             <Stat label="Nudges" value={String(work.nudges)} />
             <Stat
               label="Next break"
-              value={work.breakDue ? 'Now' : work.phase === 'paused' ? 'Paused' : formatClock(work.nextBreakMs)}
+              value={
+                work.breakDue
+                  ? 'Now'
+                  : work.phase === 'paused'
+                    ? 'Paused'
+                    : formatClock(work.nextBreakMs)
+              }
             />
           </dl>
 
           {inline && <div className="w-fit overflow-hidden rounded-2xl border-2 border-border">{widget}</div>}
 
           <div className="flex flex-wrap justify-end gap-3">
+            <Button variant="ghost" className="mr-auto" aria-pressed={cameraOn} onClick={toggleCamera}>
+              {cameraOn ? <VideoOff aria-hidden /> : <Video aria-hidden />}
+              {cameraOn ? 'Hide camera' : 'Show camera'}
+            </Button>
             <Button variant="ghost" onClick={stop}>
               Stop
             </Button>
@@ -243,7 +321,7 @@ function WorkMode({ baseline }: { baseline: Baseline }) {
           {DEBUG_OVERLAY && (
             <p className="text-xs text-muted-foreground">
               Detection: {fps === null ? 'no frames yet' : `${fps.toFixed(1)} fps`} · phase {work.phase} · status{' '}
-              {work.status} · camera {PIP_CAMERA ? 'shown' : 'hidden'}
+              {work.status} · camera {cameraOn ? 'shown' : 'hidden'}
             </p>
           )}
         </Card>
@@ -272,6 +350,23 @@ function WorkMode({ baseline }: { baseline: Baseline }) {
         </Card>
       )}
 
+      {/* After stopping: how they sat this session. Once the plan is personalized (even while still
+          working), also how it changed from the starter plan. */}
+      {(work.phase === 'stopped' && stoppedDrift) || personalized.status === 'done' ? (
+        <div id="work-report" className="scroll-mt-6" aria-live="polite">
+          <WorkReport
+            drift={work.phase === 'stopped' && stoppedDrift ? stoppedDrift : personalized.drift}
+            minutesLabel={formatMinutes(work.trackedMs)}
+            before={personalized.before}
+            after={personalized.status === 'done' ? personalized.plan : null}
+          />
+        </div>
+      ) : null}
+
+      {DEBUG_OVERLAY && personalized.status !== 'idle' && (
+        <p className="text-xs text-muted-foreground">Plan personalization: {personalized.status}</p>
+      )}
+
       {error && (
         <p className="text-sm text-destructive" role="alert">
           {error}
@@ -282,26 +377,62 @@ function WorkMode({ baseline }: { baseline: Baseline }) {
 }
 
 /**
- * The widget with the engine's video behind it (or, with ?pipcam=1, as a small
- * thumbnail on top). Detection needs the video in this window's document.
+ * The widget, plus the engine's video. Detection needs the video in this window's document,
+ * so it's always mounted: inside the widget's camera frame when the camera is on (the widget
+ * renders it from its `camera` prop), otherwise hidden behind the widget, cropped to fill.
  */
-function WidgetWithCamera({ engine, fill, children }: { engine: VisionEngine; fill: boolean; children: ReactNode }) {
-  // Runs after VisionView (a child) has moved the video into this document: re-attach the
-  // detection loop to this window. Before the camera is on it's a no-op, and starting the
-  // camera attaches it here anyway.
-  useEffect(() => engine.refresh(), [engine])
+function WidgetWithCamera({
+  engine,
+  fill,
+  cameraOn,
+  children,
+}: {
+  engine: VisionEngine
+  fill: boolean
+  cameraOn: boolean
+  children: ReactNode
+}) {
+  // Runs after the VisionView (a child) has moved the video into place, including after the
+  // camera is toggled: re-attach the detection loop to this window. Before the camera is on
+  // it's a no-op, and starting the camera attaches it here anyway.
+  useEffect(() => engine.refresh(), [engine, cameraOn])
   return (
     <div className={cn('relative overflow-hidden', fill ? 'h-dvh w-dvw' : 'h-[180px] w-[320px]')}>
-      <VisionView
-        engine={engine}
-        className={
-          PIP_CAMERA
-            ? 'absolute top-2 right-2 z-10 h-[60px] w-[80px] overflow-hidden rounded-lg border-2 border-ink'
-            : 'absolute inset-0'
-        }
-      />
-      {/* Positioned and later in the DOM, so it paints over the video. */}
+      {!cameraOn && <VisionView engine={engine} className="absolute inset-0" />}
+      {/* Positioned and later in the DOM, so it paints over the hidden video. */}
       <div className="relative size-full">{children}</div>
+    </div>
+  )
+}
+
+/** The plan rebuild, as it happens: a coach-speech (butter) box while it runs and once it's saved. */
+function PlanRebuild({ status, insight }: { status: string; insight?: string }) {
+  if (status !== 'building' && status !== 'done') return null
+  const building = status === 'building'
+  return (
+    <div className="flex items-center gap-4 rounded-3xl border-2 border-navy bg-butter px-5 py-4 text-navy" role="status">
+      <span className="grid size-10 shrink-0 place-items-center rounded-full border-2 border-navy bg-card">
+        {building ? (
+          <LoaderCircle className="size-5 animate-spin motion-reduce:animate-none" aria-hidden />
+        ) : (
+          <Sparkles className="size-5" aria-hidden />
+        )}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="font-display text-xl leading-tight font-bold">
+          {building ? 'Tailoring your plan to how you sit…' : 'Your plan is updated'}
+        </p>
+        <p className="text-sm">
+          {building
+            ? 'Hunch has watched you work for a bit. Building stretches for what it saw.'
+            : (insight ?? 'Your stretches now fit how you actually sat.')}{' '}
+          {!building && (
+            <a href="#work-report" className="font-semibold underline decoration-2 underline-offset-2">
+              See what changed
+            </a>
+          )}
+        </p>
+      </div>
     </div>
   )
 }

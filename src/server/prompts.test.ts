@@ -43,7 +43,8 @@ describe('buildPlanPrompt', () => {
   it('leaves out the side view when there is none, and says when the front scan is missing', () => {
     const p = buildPlanPrompt({ discomfortAreas: ['upper_back', 'wrists'] })
     expect(p.user).not.toContain('Side view')
-    expect(p.user).toContain('Front view: no scan')
+    expect(p.user).toContain('Front view: no posture numbers yet')
+    expect(p.user).toContain('starter plan')
     expect(p.user).toContain('Discomfort reported: upper back, wrists.')
   })
 

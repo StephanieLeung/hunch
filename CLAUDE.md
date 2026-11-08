@@ -13,12 +13,9 @@ A Chrome web app that helps people with desk jobs fix their posture and actually
 
 The loop: **notice the problem → fix it → keep the habit.**
 
-1. **Posture scan (onboarding).** Two short captures:
-   - **Front view:** the user sits up straight for ~5s (baseline), then sits naturally for ~30s. We measure how far they drift from that baseline. This is the same view work mode uses.
-   - **Side view:** the user turns their chair 90° to the camera and repeats a shorter capture (~5s upright, ~10s natural, "look at your screen like you normally would"). This measures forward head posture directly, which the front view can only guess at. See [Side-view scan](#side-view-scan-onboarding-only).
-
-   We also ask where they feel discomfort (neck, shoulders, upper back, wrists). Gemini turns all of this into a plan of 3–4 stretches, each with a one-line reason (only stretches vision has enabled; `cross_body` is off for now).
-2. **Work mode.** A small always-on-top floating widget (Document Picture-in-Picture) watches posture while they work. It gives a gentle nudge after *sustained* slouching, and a stretch-break reminder every 45–60 min.
+1. **Posture scan (onboarding).** The user sits up straight for ~5s, facing the screen: that's their upright baseline, the same front view work mode uses. We also ask where they feel discomfort (neck, shoulders, upper back, wrists). Gemini turns the areas into a **starter plan** of 3–4 stretches, each with a one-line reason (only stretches vision has enabled; `cross_body` is off for now). There's no "sit naturally" capture here: posing for 30 seconds felt unnatural, and real work is a better measure.
+   - **Side view (cut for now):** the user turns their chair 90° to the camera for a short capture that measures forward head posture directly. See [Side-view scan](#side-view-scan-onboarding-only). It isn't in the onboarding flow or its progress bar.
+2. **Work mode.** A small always-on-top floating widget (Document Picture-in-Picture) watches posture while they work. It gives a gentle nudge after *sustained* slouching, and a stretch-break reminder every 45–60 min. It also builds a drift summary of how they really sit (every readable frame vs the baseline). After ~10 min of tracked work (demo mode: 10s), that summary rebuilds the starter plan into a personalized one, once per scan.
 3. **Guided stretch session.** An ElevenLabs voice coaches the user through their plan while an on-screen skeleton shows their form. **The hold timer only counts down while the user is in the correct position.** Voice corrections fire when their form is off.
 
 Pitch: "Back and neck pain from desk work affects almost everyone with an office job. Hunch is a free posture coach that runs in your browser, and your video never leaves your machine."
@@ -73,7 +70,8 @@ src/
     metrics.ts           # landmarks → metrics (pure functions)
     side.ts              # (todo) side-view metrics (cva, headPitch) + facing/near-side detection
     smoothing.ts         # time-based EMA for metrics
-    calibration.ts       # baseline + drift summary, and the reusable upright → natural capture (createCapture)
+    calibration.ts       # baseline + drift summary (createDriftAccumulator streams it for work mode), and the
+                         # reusable upright → natural capture (createCapture; calibrate({ uprightOnly }) stops at the baseline)
     slouch.ts            # slouch detector (sustained-duration rule, cooldown, hysteresis)
     frame-stats.ts       # detection-rate / gap stats for the PiP background test on /debug
     stretches/           # one detector per stretch (check + corrections); runner.ts adds the hold timer,
@@ -93,6 +91,7 @@ src/
     notify.ts            # break notification (Notifications API; no-op if unsupported or denied)
     config.ts            # WORK_MODE timings (break interval, snooze, away), shrunk by ?demo=1
     vision-pip.ts        # popOutVision(engine): moves the engine's video into PiP (used by /debug)
+    camera-preference.ts # widget camera on/off, remembered per browser (localStorage); ?pipcam=1 forces on
   components/coach/      # presentational coach UI (no DeepSpace imports, so it renders in PiP and /ui).
                          # Stretch data comes from server/stretch-library.ts, plan types from server/coach-schemas.ts
   pages/(app)/           # app pages (dynamic; providers mounted)
@@ -100,10 +99,11 @@ src/
   pages/(app)/ui.tsx     # UI preview: every coach component with mock data (devOnly in nav)
   pages/(app)/debug.tsx  # vision debug page: tune thresholds, record fixtures (devOnly in nav)
   pages/(app)/(protected)/  # pages that require sign-in
-  pages/(app)/(protected)/scan.tsx  # onboarding: front scan → discomfort → plan, saved to profile + plan
-                         # (front only: the side scan is out of scope for now)
+  pages/(app)/(protected)/scan.tsx  # onboarding: upright baseline → discomfort → starter plan, saved to profile
+                         # (drift: null) + plan. Front only: no side scan
   pages/(app)/(protected)/work.tsx  # work mode: PiP widget (camera hidden behind it, detection paced by the PiP
-                         # window's rAF), voice nudges, stretch break → /session with { workMode } in router state
+                         # window's rAF), voice nudges, stretch break → /session with { workMode } in router state,
+                         # and the personalized plan once usePersonalizePlan has rebuilt it
   pages/(app)/(protected)/session.tsx  # guided session: Gemini intro, spoken while the camera captures today's rest
                          # reference (every stretch measures from it, not the old scan baseline) → each plan step
                          # (runStretch, hold/reps UI, spoken instruction, corrections, 3-2-1) → Gemini recap → saved
@@ -112,7 +112,12 @@ src/
   schemas/               # profile, plan, sessions collections (owner-only.ts: each user sees only their own)
   lib/coach-api.ts       # typed client for /api/coach/* (sends the JWT as Bearer)
   lib/coach-data.ts      # React hooks for the user's own records: useProfile, usePlan, useSaveScan
-  lib/scan-insight.ts    # scan numbers → plan request side field + the one-line insight above the plan
+  lib/scan-insight.ts    # posture numbers → plan request side field + the one-line insight above the plan
+  lib/use-personalize-plan.ts  # after WORK_MODE.personalizeAfterMs of work: work-mode drift → /api/coach/plan →
+                         # saved plan + profile drift. Runs once per scan (until driftFrom is 'work'); survives
+                         # leaving /work; a break started mid-rebuild makes /session's start screen wait for it (max 45s)
+  lib/posture-report.ts  # pure: drift → posture issues (worst first) + starter vs personalized plan diff,
+                         # shown by components/coach/WorkReport.tsx on /work after stopping or personalizing
   server/
     coach-routes.ts      # /api/coach/* (plan, intro, summary, tts)
     coach-schemas.ts     # the /api/coach contract: zod request/response schemas, size caps
@@ -157,9 +162,9 @@ Client flags live in `src/config.ts`, with defaults plus a URL-query override so
 | Flag | Values | Default | Effect |
 |---|---|---|---|
 | `VOICE_MODE` | `browser` \| `elevenlabs` | `browser` | Dynamic text (intro, summary) only: `browser` speaks it with free `speechSynthesis`, so tests don't spend ElevenLabs characters. Static lines always play the committed ElevenLabs clips (free) |
-| `DEMO_MODE` | bool | `false` | shrinks every timer to seconds |
+| `DEMO_MODE` | bool | `false` | shrinks every timer to seconds (stretch break 15s, plan rebuild 10s). Also a switch in Settings, remembered per browser (`hunch:demo`); `?demo` in the URL wins and `?demo=0` forces it off. Changing it reloads the page |
 | `DEBUG_OVERLAY` | bool | `false` | skeleton + live metric readouts |
-| `PIP_CAMERA` (`?pipcam=1`) | bool | `false` | shows the camera in the work-mode widget (hidden by default); the fallback if hidden detection ever stalls |
+| `PIP_CAMERA` (`?pipcam=1`) | bool | `false` | forces the work-mode widget's camera on for that load. Users can also toggle it (camera button in the widget and on /work; remembered per browser): it shows the camera in a frame with live slouch detection instead of the big cat |
 
 Switch to `elevenlabs` only for final testing and the demo.
 
@@ -238,7 +243,7 @@ Each stretch defines: `id`, display name, instruction line, `isInPosition(landma
 
 `cross_body` is disabled (unreliable detection), so plans use the other eight. New stretches start in `EXPERIMENTAL_STRETCH_IDS` (`src/vision/stretches/types.ts`, testable on `/debug`) and get promoted with a library entry and a Cat pose.
 
-The hold timer only advances while `isInPosition` is true. Correction voice lines have a cooldown of ≥ 4s between lines.
+Stretches compare against a rest reference captured once per session, while the intro plays (the settle step in session.tsx), not per stretch: within one session the checks don't drift, and a capture between stretches would catch leftover tilt. The hold timer only advances while `isInPosition` is true. Correction voice lines have a cooldown of ≥ 4s between lines.
 
 ### A↔B contract
 
@@ -262,7 +267,7 @@ Agreed conventions:
 
 Three calls per user session, all from `src/server/coach-routes.ts`, all structured JSON (`responseMimeType: "application/json"` + `responseSchema`):
 
-1. **Plan**: posture metrics summary (front drift summary + side-view CVA change, when available) + discomfort areas →
+1. **Plan**: posture metrics summary (front drift summary from work mode + side-view CVA change, when available) + discomfort areas. Called twice per scan: at onboarding with the areas only (a starter plan), then from work mode with the drift →
    ```json
    {
      "stretches": [{ "id": "neck_tilt", "reason": "string", "holdSeconds": 20, "sides": "both" }],
@@ -291,7 +296,7 @@ All prompts live in `src/server/prompts.ts`.
 
 Collections (read `/guides/data-storage.md` and `/concepts/permissions.md` first; each user reads and writes only their own records):
 
-- **profile** (one per user): front baseline, front drift summary, side-view change (if captured), discomfort areas
+- **profile** (one per user): front baseline, front drift summary from work mode (null until the plan is personalized), `driftFrom` ('work' once personalized; null after a scan; missing on old profiles, which get one rebuild), side-view change (if captured), discomfort areas
 - **plan** (one per user): current stretch plan from Gemini (or the fallback) and its source
 - **sessions** (many per user; the date is `createdAt`): per-stretch results, % of hold time in the correct position, posture nudges during work mode
 
@@ -344,8 +349,8 @@ Log anything writeup-worthy in `docs/sponsor-notes.md` as it happens (what each 
 
 ## Demo script (~2 min)
 
-1. A judge sits down → quick calibration → posture scan (front, then turn sideways: "your head sits 12° further forward when you relax") → the Gemini plan appears with reasons ("your head drifts forward when focused, so we start with…").
-2. Start work mode → the floating widget appears → the judge slouches → a nudge fires (`?demo=1`).
+1. A judge sits down → 5-second upright scan → picks discomfort areas → the Gemini starter plan appears with reasons.
+2. Start work mode → the floating widget appears → the judge slouches → a nudge fires (`?demo=1`). After 10s of work the widget says "Tailoring your plan…", then "Plan updated": the plan is rebuilt from how they actually sat ("You drifted out of your upright posture 40% of the time you worked").
 3. A stretch break triggers → the voice coach guides one stretch → the judge breaks form → the timer pauses and a voice correction plays → the judge fixes it → the timer resumes.
 4. The session summary is spoken. Close with the privacy point: the video never left the browser.
 

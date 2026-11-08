@@ -66,7 +66,11 @@ async function upsert<T>(writes: ConfirmedWrites<T>, existing: RecordData<T> | n
 export interface SaveScan {
   /** False until both collections are loaded and writable. */
   ready: boolean
-  /** Saves the scan and its plan. Rejects with the server's error if either write fails. */
+  /**
+   * Saves the plan, then the profile. Rejects with the server's error if either write fails.
+   * Plan first: a profile with driftFrom 'work' then always means its plan is already saved
+   * (/session waits on that flag after a work-mode rebuild).
+   */
   save(profile: ProfileData, plan: PlanData): Promise<void>
 }
 
@@ -80,8 +84,8 @@ export function useSaveScan(): SaveScan {
 
   const save = useCallback(
     async (p: ProfileData, pl: PlanData) => {
-      await upsert(profiles, profile.record, p)
       await upsert(plans, plan.record, pl)
+      await upsert(profiles, profile.record, p)
     },
     [profiles, plans, profile.record, plan.record],
   )

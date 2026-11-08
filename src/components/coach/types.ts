@@ -17,7 +17,7 @@ export type { Plan, PlanStretch } from '@/server/coach-schemas'
 /** One side of the body, from the user's point of view. */
 export type Side = 'left' | 'right'
 
-export type OnboardingStepId = 'front' | 'side' | 'discomfort' | 'plan'
+export type OnboardingStepId = 'front' | 'discomfort' | 'plan'
 export type StepStatus = 'done' | 'current' | 'upcoming' | 'skipped'
 
 /** Work-mode posture as the widget shows it. */

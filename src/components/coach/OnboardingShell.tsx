@@ -10,15 +10,14 @@ export interface OnboardingStep {
 }
 
 const ONBOARDING_LABELS: Record<OnboardingStepId, string> = {
-  front: 'Front scan',
-  side: 'Side scan',
+  front: 'Posture scan',
   discomfort: 'Discomfort',
   plan: 'Plan',
 }
 
-/** Builds the four steps with `current` as the active one. Pass `skipped` for a cut side scan. */
+/** Builds the onboarding steps with `current` as the active one. `skipped` marks steps a flow leaves out. */
 export function onboardingSteps(current: OnboardingStepId, skipped: OnboardingStepId[] = []): OnboardingStep[] {
-  const order: OnboardingStepId[] = ['front', 'side', 'discomfort', 'plan']
+  const order: OnboardingStepId[] = ['front', 'discomfort', 'plan']
   const at = order.indexOf(current)
   return order.map((id, i) => ({
     id,

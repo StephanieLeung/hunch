@@ -4,7 +4,7 @@ import { PLAN_STRETCH_IDS, STRETCHES } from '@/server/stretch-library'
 import { STRETCH_DETECTORS, type Baseline, type StretchResult as RunResult } from '@/vision/engine'
 import { computeMetrics } from '@/vision/metrics'
 import { makePose } from '@/vision/test-helpers'
-import { planToSteps, SESSION_DEMO, stretchBaseline, summarizeSession, type StepOutcome } from './session-steps'
+import { announcementLines, planToSteps, SESSION_DEMO, stretchBaseline, summarizeSession, type StepOutcome } from './session-steps'
 
 const PLAN: Plan = {
   summary: 'ok',
@@ -53,6 +53,21 @@ describe('planToSteps', () => {
       expect(STRETCH_DETECTORS[id].sided, id).toBe(STRETCHES[id].sides !== 'none')
       expect(STRETCH_DETECTORS[id].kind, id).toBe(STRETCHES[id].kind)
     }
+  })
+})
+
+describe('announcementLines', () => {
+  it('says the side first on the first side, just "switch sides" on the second, no side for unsided', () => {
+    const steps = planToSteps(PLAN, { demo: false })
+    const lines = steps.map((s, i) => announcementLines(s, steps[i - 1], steps[i + 1]))
+    expect(lines.slice(0, 3)).toEqual([
+      ['side.left_first', 'stretch.neck_tilt'],
+      ['session.switch_sides'],
+      ['stretch.chest_opener'],
+    ])
+    // A plan stretch done on one side only: that side, no "first".
+    const left = { stretchId: 'side_reach', side: 'left', kind: 'hold', holdMs: 1, targetReps: 0 } as const
+    expect(announcementLines(left, undefined, undefined)).toEqual(['side.left', 'stretch.side_reach'])
   })
 })
 

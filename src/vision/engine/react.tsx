@@ -66,6 +66,10 @@ export function VisionView({ engine, className }: { engine: VisionEngine; classN
     if (!el) return
     const view = engine.view
     el.appendChild(view)
+    // Taking the <video> out of the page pauses it (one screen's VisionView handing it to the
+    // next, e.g. the session's calibration → stretch), and a paused video stops the detection
+    // loop. Resume both. A no-op before the camera starts.
+    engine.refresh()
     return () => {
       if (view.parentElement === el) el.removeChild(view)
     }
