@@ -4,9 +4,13 @@ import { createRoot, hydrateRoot } from 'react-dom/client'
 import { routes } from '@generouted/react-router/lazy'
 import { createBrowserRouter, RouterProvider } from 'react-router'
 import { installStaleChunkRecovery } from './stale-chunk-recovery'
+import { installThemeSync } from './theme-preference'
 import './styles.css'
 
 async function main() {
+  // index.html already set data-theme before paint; this keeps it in step
+  // with OS light/dark changes and other tabs.
+  installThemeSync()
   const root = document.getElementById('root')!
   const router = createBrowserRouter(routes)
   installStaleChunkRecovery(router)

@@ -1,21 +1,30 @@
 /*
  * Theme overrides — applied via <html data-theme="<id>">.
  *
- * Default values live in `styles.css` (@theme block). The app ships one
- * theme, `sky`: the nwHacks pastels (sky, butter, pink, teal, gold, lilac,
- * peach) with navy ink. The block below mirrors the @theme defaults so the
- * tokens also resolve under any element carrying data-theme="sky", e.g. the
- * work-mode widget when it's mounted into a Document Picture-in-Picture
- * window.
+ * Default values live in `styles.css` (@theme block). The app ships two
+ * themes, resolved from the user's Light / Dark / System preference
+ * (src/theme-preference.ts):
+ *
+ *   sky    light. The nwHacks pastels (sky, butter, pink, teal, gold, lilac,
+ *          peach) with navy ink. The block below mirrors the @theme
+ *          defaults so the tokens also resolve under any element carrying
+ *          data-theme="sky" (a light island inside a dark page).
+ *   night  dark. "Fields flip, stickers glow": the page, cards and large
+ *          sky/lilac fields go deep navy and the ink turns to pale chalk,
+ *          while small pastel stickers (the pink action, butter bubbles,
+ *          teal/gold status, the cat) keep their day colours and navy ink.
+ *          Only semantic tokens change here; the named palette in
+ *          styles.css is fixed in every theme.
  *
  * To add a theme:
  *   1. Add a `[data-theme="my-id"] { ... }` block overriding the tokens
- *      below. If the theme is light, include `color-scheme: light;`
- *      so native form controls (calendar icons, scrollbars) match.
+ *      below, including `color-scheme` so native form controls
+ *      (calendar icons, scrollbars) match.
  *   2. Add an entry to `src/themes.ts` so it shows up in the typed catalog.
  *   3. Add the theme's --color-background to the first-paint <style> block
  *      in index.html so the pre-CSS frame matches (no flash).
- *   4. Switch to it via `data-theme` on <html> in index.html.
+ *   4. Wire it into the preference resolution in src/theme-preference.ts and
+ *      the inline theme script in index.html.
  */
 
 [data-theme="sky"] {
@@ -41,8 +50,44 @@
   --color-ring: #213553;
   --color-posture-good: #01dacc;
   --color-posture-nudge: #f5bf53;
+  --color-ink: #213553;
+  --color-sky-field: #cae1f5;
+  --color-lilac-field: #e7c9f5;
   --shadow-card: 0 2px 6px -2px rgba(33, 53, 83, 0.14);
   --shadow-card-hover: 0 8px 20px -8px rgba(33, 53, 83, 0.24);
   --color-shell: #e8f0f9;
   --color-shell-panel: #ffffff;
+}
+
+[data-theme="night"] {
+  color-scheme: dark;
+  --color-background: #0f1a2b;
+  --color-foreground: #e2ebf6;
+  --color-card: #17253a;
+  --color-card-foreground: #e2ebf6;
+  --color-popover: #1b2a41;
+  --color-popover-foreground: #e2ebf6;
+  /* Pink stays pink at night: the one action still glows. */
+  --color-primary: #ffaadc;
+  --color-primary-foreground: #213553;
+  --color-secondary: #1f3049;
+  --color-secondary-foreground: #e2ebf6;
+  --color-muted: #1b2a40;
+  --color-muted-foreground: #a3b5cd;
+  --color-accent: #24395a;
+  --color-accent-foreground: #e2ebf6;
+  --color-destructive: #ff8099;
+  --color-destructive-foreground: #1a0d14;
+  --color-border: #2b3f5e;
+  --color-input: #4a6489;
+  --color-ring: #e2ebf6;
+  --color-posture-good: #01dacc;
+  --color-posture-nudge: #f5bf53;
+  --color-ink: #e2ebf6;
+  --color-sky-field: #1c3658;
+  --color-lilac-field: #2e2750;
+  --shadow-card: 0 2px 6px -2px rgba(0, 0, 0, 0.5);
+  --shadow-card-hover: 0 8px 20px -8px rgba(0, 0, 0, 0.6);
+  --color-shell: #0b1422;
+  --color-shell-panel: #17253a;
 }
