@@ -57,6 +57,11 @@ export interface PostureMetrics {
    */
   earY: number
   /**
+   * Nose x (aspect-corrected; ear midpoint if the nose isn't visible). Not a slouch signal:
+   * stretches use the change vs baseline to see a sideways lean.
+   */
+  noseX: number
+  /**
    * Shoulder width in frame heights. Shrinks when the user reclines away from the camera.
    * The ratios above are divided by it, which is exactly why they can't see reclining.
    */
@@ -71,6 +76,7 @@ export const METRIC_KEYS = [
   'headTilt',
   'shoulderY',
   'earY',
+  'noseX',
   'shoulderWidth',
 ] as const satisfies readonly (keyof PostureMetrics)[]
 
@@ -138,6 +144,7 @@ export function computeMetrics(landmarks: readonly Landmark[], aspect = 1): Post
     headTilt: lineAngleDeg(le, re),
     shoulderY: shoulderMid.y,
     earY: earMid.y,
+    noseX: point(landmarks, LM.nose, aspect)?.x ?? earMid.x,
     shoulderWidth,
   }
 }
