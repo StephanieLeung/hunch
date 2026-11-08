@@ -400,7 +400,7 @@ function Session({ plan, planPersonalized, baseline, areas, sessionNumber }: Ses
           total={finished.numbers.stretches.length}
           inPositionFraction={finished.numbers.inPositionFraction}
           nudges={handoff?.workMode?.nudges}
-          recap={finished.recap ?? 'Writing your recap…'}
+          recap={finished.recap}
           actions={
             <>
               <Link to="/home" className={buttonVariants({ variant: 'outline' })}>

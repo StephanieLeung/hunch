@@ -103,10 +103,8 @@ export function HoldRing({ progress, remainingMs, state, className }: HoldRingPr
               {secs}
             </span>
             <span
-              key={paused ? 'paused' : 'live'}
               className={cn(
                 'inline-flex items-center gap-1.5 text-lg font-semibold',
-                paused && 'animate-[appear_300ms_ease-out_both]',
                 paused ? 'text-foreground' : 'text-muted-foreground',
               )}
             >

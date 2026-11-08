@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Check, Clock, LoaderCircle, Lock, Pause, Play, Square, Video, VideoOff } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Cat, type CatPose } from './Cat'
@@ -100,6 +100,21 @@ export function WorkWidget({
   const paused = status === 'paused'
   const showCamera = cameraOn && camera !== undefined
 
+  // The cat settles once when the user sits back up (slouching → good), so the animation is the
+  // recovery and ends on the cat sitting tall. It never replays on the way down into a slouch.
+  const [settling, setSettling] = useState(false)
+  const lastStatus = useRef(status)
+  const settleTimer = useRef<number | undefined>(undefined)
+  useEffect(() => {
+    const recovered = lastStatus.current === 'slouching' && status === 'good'
+    lastStatus.current = status
+    if (!recovered) return
+    window.clearTimeout(settleTimer.current)
+    setSettling(true)
+    settleTimer.current = window.setTimeout(() => setSettling(false), 420)
+  }, [status])
+  useEffect(() => () => window.clearTimeout(settleTimer.current), [])
+
   return (
     // The wrapper is the size container; the section fills it and reads its size via --u.
     <div className={cn('h-[180px] w-[320px] [container-type:size]', className)}>
@@ -131,7 +146,7 @@ export function WorkWidget({
           ) : (
             <Cat
               pose={copy.pose}
-              className={cn('shrink-0', status === 'slouching' && 'animate-settle')}
+              className={cn('shrink-0', settling && 'animate-settle')}
               style={{ ...icon(118), translate: `0 ${u(8)}` }}
             />
           )}

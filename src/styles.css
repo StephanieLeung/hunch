@@ -354,6 +354,8 @@
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
+      /* Without this, a delayed entrance (animate-rise, animate-pop) still holds its element hidden for the full delay. */
+      animation-delay: 0ms !important;
       scroll-behavior: auto !important;
     }
     /* Scroll-driven reveals would still move with the scroll: show them at rest. */
