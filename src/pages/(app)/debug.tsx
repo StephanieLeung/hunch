@@ -1,10 +1,14 @@
 /**
  * Vision debug page: camera + skeleton + live metrics, calibration, slouch
- * detector and a landmark-fixture recorder. Used to tune src/vision/config.ts.
+ * detector, stretch test, background (PiP) test and a landmark-fixture recorder.
+ * Used to tune src/vision/config.ts.
+ *
+ * Built on the vision engine (src/vision/engine), the same API the app pages use:
+ * this page is also its reference example.
  *
  * Background test (the hour-3 risk): "Pop out" moves the video + skeleton into
- * a Document Picture-in-Picture window and restarts the detection loop there.
- * Hide this tab for 10 minutes; when it's visible again the run is judged.
+ * a Document Picture-in-Picture window. Hide this tab for 10 minutes; when it's
+ * visible again the run is judged.
  *
  * Privacy: video stays in this page. Fixtures are landmark numbers only and
  * are downloaded locally, never uploaded.
@@ -13,41 +17,29 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui'
 import { DEMO_MODE } from '@/config'
-import {
-  createFrontCalibration,
-  type CapturePhase,
-  type DriftSummary,
-  type FrontCalibration,
-} from '@/vision/calibration'
+import type { CapturePhase } from '@/vision/calibration'
 import { VISION, type SlouchMetricKey } from '@/vision/config'
-import { drawSkeleton, MetricReadout } from '@/vision/DebugOverlay'
-import type { VisionEvent } from '@/vision/events'
-import { createFrameStats, type HiddenRun } from '@/vision/frame-stats'
-import { computeMetrics, type Landmark, type PostureMetrics } from '@/vision/metrics'
+import { MetricReadout } from '@/vision/DebugOverlay'
 import {
-  loadPoseLandmarker,
-  startCamera,
-  startPoseLoop,
-  stopCamera,
-  type Delegate,
-  type LoadedLandmarker,
-  type PoseFrame,
-} from '@/vision/pose'
-import { createSlouchDetector, type Baseline, type SlouchDetector } from '@/vision/slouch'
-import { createMetricsSmoother } from '@/vision/smoothing'
-import {
-  createStretchRunner,
-  STRETCH_DETECTORS,
   ENABLED_STRETCH_IDS,
+  STRETCH_DETECTORS,
+  useVisionEngine,
+  useVisionEvents,
+  useVisionFrames,
+  useVisionSnapshot,
+  VisionView,
+  type Baseline,
+  type DriftSummary,
   type Side,
-  type StretchRunner,
+  type StretchHandle,
   type StretchRunnerState,
   type VisionStretchId,
-} from '@/vision/stretches'
+} from '@/vision/engine'
+import { createFrameStats, type HiddenRun } from '@/vision/frame-stats'
+import type { Landmark, PostureMetrics } from '@/vision/metrics'
 import voiceLines from '@/voice/voice-lines.json'
-import { currentPipWindow, isPipSupported, openPipWindow } from '@/workmode/pip'
-
-type Status = 'idle' | 'loading' | 'running' | 'error'
+import { currentPipWindow } from '@/workmode/pip'
+import { isPipSupported, popOutVision } from '@/workmode/vision-pip'
 
 interface Recording {
   label: string
@@ -66,6 +58,8 @@ interface Readout {
   badForMs: number
   capture: { phase: CapturePhase; remainingMs: number } | null
   recordingMs: number | null
+  stretch: StretchRunnerState | null
+  hidden: HiddenRun | null
 }
 
 interface BackgroundRun extends HiddenRun {
@@ -80,11 +74,6 @@ const PIP_LABEL: Record<BackgroundRun['pip'], string> = {
   partly: 'PiP opened/closed while hidden: not a valid test',
 }
 
-function formatDuration(ms: number) {
-  const s = Math.round(ms / 1000)
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
-}
-
 const EMPTY_READOUT: Readout = {
   fps: 0,
   detected: false,
@@ -95,6 +84,13 @@ const EMPTY_READOUT: Readout = {
   badForMs: 0,
   capture: null,
   recordingMs: null,
+  stretch: null,
+  hidden: null,
+}
+
+function formatDuration(ms: number) {
+  const s = Math.round(ms / 1000)
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
 /**
@@ -118,55 +114,38 @@ function downloadJson(name: string, data: unknown) {
   setTimeout(() => URL.revokeObjectURL(url), 1_000)
 }
 
+const now = () => new Date().toLocaleTimeString()
+
 export default function VisionDebugPage() {
-  const videoRef = useRef<HTMLVideoElement>(null)
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  const streamRef = useRef<MediaStream | null>(null)
-  const stopLoopRef = useRef<(() => void) | null>(null)
-  const landmarkerRef = useRef<LoadedLandmarker | null>(null)
-  /** The video + canvas container that moves into the PiP window, and its home in this page. */
-  const stageRef = useRef<HTMLDivElement>(null)
-  const stageHomeRef = useRef<HTMLDivElement>(null)
+  const vision = useVisionEngine()
+  const { engine } = vision
+  const running = vision.status === 'running'
+
+  // Refs: read from per-frame callbacks, never stale.
+  const baselineRef = useRef<Baseline | null>(null)
+  const stretchRef = useRef<StretchHandle | null>(null)
+  const recordingRef = useRef<Recording | null>(null)
+  const speakRef = useRef(true)
+  const statsRef = useRef(createFrameStats())
   const pipOpenRef = useRef(false)
   /** PiP state when the current hidden run started, and whether it changed during the run. */
   const pipAtHideRef = useRef(false)
   const pipChangedWhileHiddenRef = useRef(false)
-  const statsRef = useRef(createFrameStats())
 
-  // Loop state lives in refs so the per-frame callback never goes stale.
-  const smootherRef = useRef(createMetricsSmoother())
-  const detectorRef = useRef<SlouchDetector | null>(null)
-  const baselineRef = useRef<Baseline | null>(null)
-  const stretchRunnerRef = useRef<StretchRunner | null>(null)
-  const speakRef = useRef(true)
-  const captureRef = useRef<FrontCalibration | null>(null)
-  const recordingRef = useRef<Recording | null>(null)
-  const lastReadoutRef = useRef(0)
-
-  const [status, setStatus] = useState<Status>('idle')
   const [error, setError] = useState<string | null>(null)
-  const [delegate, setDelegate] = useState<Delegate | null>(null)
-  const [readout, setReadout] = useState<Readout>(EMPTY_READOUT)
   const [baseline, setBaseline] = useState<Baseline | null>(null)
   const [drift, setDrift] = useState<DriftSummary | null>(null)
-  const [events, setEvents] = useState<{ at: string; event: VisionEvent }[]>([])
+  const [events, setEvents] = useState<{ at: string; text: string }[]>([])
   const [fixtureLabel, setFixtureLabel] = useState('upright')
   const [stretchId, setStretchId] = useState<VisionStretchId>('neck_tilt')
   const [stretchSide, setStretchSide] = useState<Side>('left')
-  const [stretchState, setStretchState] = useState<StretchRunnerState | null>(null)
+  const [stretchOn, setStretchOn] = useState(false)
   const [stretchEvents, setStretchEvents] = useState<{ at: string; text: string }[]>([])
   const [speak, setSpeak] = useState(true)
   const [pipOpen, setPipOpen] = useState(false)
-  const [hiddenNow, setHiddenNow] = useState<HiddenRun | null>(null)
   const [runs, setRuns] = useState<BackgroundRun[]>([])
 
-  useEffect(() => {
-    return () => {
-      stopLoopRef.current?.()
-      stopCamera(streamRef.current)
-      currentPipWindow()?.close()
-    }
-  }, [])
+  useEffect(() => () => currentPipWindow()?.close(), [])
 
   // Background test: a run starts when this tab is hidden and is judged when it's visible again.
   useEffect(() => {
@@ -183,243 +162,168 @@ export default function VisionDebugPage() {
           : pipAtHideRef.current
             ? 'whole'
             : 'none'
-        const entry = { ...run, pip, endedAt: new Date().toLocaleTimeString() }
-        setRuns((prev) => [entry, ...prev].slice(0, VISION.debug.maxEventLog))
-        setHiddenNow(null)
+        setRuns((prev) => [{ ...run, pip, endedAt: now() }, ...prev].slice(0, VISION.debug.maxEventLog))
       }
     }
     document.addEventListener('visibilitychange', onVisibility)
     return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [])
 
+  // Every frame (no React state here): background stats and fixture recording.
+  useVisionFrames(engine, (f) => {
+    statsRef.current.frame(f.timestampMs)
+    const rec = recordingRef.current
+    if (!rec) return
+    rec.aspect = f.aspect
+    rec.frames.push({ t: Math.round(f.timestampMs - rec.startedAt), landmarks: f.landmarks })
+    if (f.timestampMs - rec.startedAt >= VISION.debug.fixtureRecordMs) {
+      recordingRef.current = null
+      downloadJson(`${rec.label || 'fixture'}.json`, {
+        label: rec.label,
+        aspect: rec.aspect,
+        recordedAt: new Date().toISOString(),
+        frames: rec.frames,
+      })
+    }
+  })
+
+  // ~10×/s readouts.
+  const snapshot = useVisionSnapshot(engine, (f): Readout => {
+    const work = engine.active.workMode?.state
+    const cal = engine.active.calibration?.state
+    return {
+      fps: f.fps,
+      detected: !!f.landmarks,
+      raw: f.metrics,
+      smoothed: f.smoothed,
+      reasons: work?.reasons ?? [],
+      slouching: work?.slouching ?? false,
+      badForMs: work?.badForMs ?? 0,
+      capture:
+        cal && (cal.phase === 'upright' || cal.phase === 'natural')
+          ? { phase: cal.phase, remainingMs: cal.remainingMs }
+          : null,
+      recordingMs: recordingRef.current ? f.timestampMs - recordingRef.current.startedAt : null,
+      // The handle keeps its last state after it finishes, so "DONE" stays visible.
+      stretch: stretchRef.current?.state ?? null,
+      hidden: statsRef.current.current(f.timestampMs),
+    }
+  })
+  const readout = running && snapshot ? snapshot : EMPTY_READOUT
+
+  useVisionEvents(engine, (e) => {
+    const at = now()
+    if (e.type === 'slouch_start' || e.type === 'slouch_end') {
+      setEvents((prev) => [{ at, text: e.type }, ...prev].slice(0, VISION.debug.maxEventLog))
+      return
+    }
+    let text: string = e.type
+    if (e.type === 'correction') {
+      const line = (voiceLines as Record<string, string>)[e.correctionId] ?? ''
+      if (speakRef.current && line) playLine(e.correctionId, line)
+      text = `correction ${e.correctionId}: "${line}"`
+    } else if (e.type === 'rep') {
+      text = `rep ${e.count}`
+    }
+    setStretchEvents((prev) => [{ at, text }, ...prev].slice(0, VISION.debug.maxEventLog))
+  })
+
   function applyBaseline(b: Baseline | null) {
     baselineRef.current = b
-    detectorRef.current = b ? createSlouchDetector(b) : null
     setBaseline(b)
-  }
-
-  /** Runs the stretch test for this frame; returns whether the skeleton should show "in position". */
-  function updateStretch(frame: PoseFrame): boolean | null {
-    const runner = stretchRunnerRef.current
-    if (!runner) return null
-    const evs = runner.update(frame.landmarks, frame.aspect, frame.timestampMs)
-    if (evs.length) {
-      const at = new Date().toLocaleTimeString()
-      const lines = evs.map((e) => {
-        if (e.type === 'correction') {
-          const line = (voiceLines as Record<string, string>)[e.correctionId] ?? ''
-          if (speakRef.current && line) playLine(e.correctionId, line)
-          return { at, text: `correction ${e.correctionId}: "${line}"` }
-        }
-        if (e.type === 'rep') return { at, text: `rep ${e.count}` }
-        return { at, text: e.type }
-      })
-      setStretchEvents((prev) => [...lines.reverse(), ...prev].slice(0, VISION.debug.maxEventLog))
-    }
-    return runner.state.ready ? runner.state.inPosition : null
-  }
-
-  function startStretch() {
-    const stretch = STRETCH_DETECTORS[stretchId]
-    stretchRunnerRef.current = createStretchRunner({
-      stretch,
-      side: stretch.sided ? stretchSide : null,
-      holdMs: VISION.debug.stretchHoldMs,
-      targetReps: VISION.debug.stretchTargetReps,
-      // Without a calibration, the runner captures rest from the first frames: sit neutral when you press Start.
-      baseline: baselineRef.current,
-    })
-    setStretchEvents([])
-    setStretchState(stretchRunnerRef.current.state)
-  }
-
-  function stopStretch() {
-    stretchRunnerRef.current = null
-    window.speechSynthesis?.cancel()
-    setStretchState(null)
-  }
-
-  function onFrame(frame: PoseFrame) {
-    const now = frame.timestampMs
-    statsRef.current.frame(now)
-    const stretchIn = updateStretch(frame)
-    const canvas = canvasRef.current
-    const video = videoRef.current
-    if (canvas && video) {
-      if (canvas.width !== video.videoWidth) canvas.width = video.videoWidth
-      if (canvas.height !== video.videoHeight) canvas.height = video.videoHeight
-      const ctx = canvas.getContext('2d')
-      // During a stretch test: green = in position, orange = not yet.
-      const color = stretchIn === null ? undefined : stretchIn ? '#22c55e' : '#f97316'
-      if (ctx) drawSkeleton(ctx, frame.landmarks, { color })
-    }
-
-    const rec = recordingRef.current
-    if (rec) {
-      rec.frames.push({ t: Math.round(now - rec.startedAt), landmarks: frame.landmarks })
-      if (now - rec.startedAt >= VISION.debug.fixtureRecordMs) {
-        recordingRef.current = null
-        downloadJson(`${rec.label || 'fixture'}.json`, {
-          label: rec.label,
-          aspect: rec.aspect,
-          recordedAt: new Date().toISOString(),
-          frames: rec.frames,
-        })
-      }
-    }
-
-    const raw = frame.landmarks ? computeMetrics(frame.landmarks, frame.aspect) : null
-    const smoothed = raw ? smootherRef.current.update(raw, now) : smootherRef.current.current
-
-    const cap = captureRef.current
-    if (cap) {
-      for (const ev of cap.update(raw, now)) {
-        if (ev.type === 'baseline') {
-          applyBaseline(ev.baseline)
-        } else if (ev.type === 'failed') {
-          captureRef.current = null
-          setError(`Calibration failed: only ${ev.samples} usable frames. Make sure ears and shoulders are visible.`)
-        } else {
-          captureRef.current = null
-          setDrift(ev.summary)
-        }
-      }
-    }
-
-    const detector = detectorRef.current
-    if (detector && raw && smoothed) {
-      const evs = detector.update(smoothed, now)
-      if (evs.length) {
-        const at = new Date().toLocaleTimeString()
-        setEvents((prev) => [...evs.map((event) => ({ at, event })), ...prev].slice(0, VISION.debug.maxEventLog))
-      }
-    }
-
-    if (now - lastReadoutRef.current >= VISION.debug.readoutIntervalMs) {
-      lastReadoutRef.current = now
-      if (stretchRunnerRef.current) setStretchState(stretchRunnerRef.current.state)
-      const c = captureRef.current?.state
-      const st = detector?.state
-      setReadout({
-        fps: frame.fps,
-        detected: !!frame.landmarks,
-        raw,
-        smoothed,
-        reasons: st?.reasons ?? [],
-        slouching: st?.slouching ?? false,
-        badForMs: st?.badForMs ?? 0,
-        capture: c && (c.phase === 'upright' || c.phase === 'natural') ? { phase: c.phase, remainingMs: c.remainingMs } : null,
-        recordingMs: recordingRef.current ? now - recordingRef.current.startedAt : null,
-      })
-      setHiddenNow(statsRef.current.current(now))
-    }
-  }
-
-  /** (Re)starts detection on the video wherever it currently lives (page or PiP window). */
-  function restartLoop() {
-    const video = videoRef.current
-    const loaded = landmarkerRef.current
-    stopLoopRef.current?.()
-    stopLoopRef.current = null
-    if (!video || !loaded || !streamRef.current) return
-    // Moving a media element between documents can pause it.
-    video.play().catch(() => {})
-    stopLoopRef.current = startPoseLoop(video, loaded.landmarker, onFrame)
-  }
-
-  async function popOut() {
-    const stage = stageRef.current
-    if (!stage) return
-    try {
-      const { pipWidth, pipHeight } = VISION.debug.background
-      const pip = await openPipWindow(pipWidth, pipHeight)
-      pip.document.body.className = 'm-0 bg-black'
-      pip.document.body.appendChild(stage)
-      pipOpenRef.current = true
-      if (document.hidden) pipChangedWhileHiddenRef.current = true
-      setPipOpen(true)
-      restartLoop()
-      pip.addEventListener(
-        'pagehide',
-        () => {
-          stageHomeRef.current?.appendChild(stage)
-          pipOpenRef.current = false
-          if (document.hidden) pipChangedWhileHiddenRef.current = true
-          setPipOpen(false)
-          restartLoop()
-        },
-        { once: true },
-      )
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    }
-  }
-
-  async function start() {
-    const video = videoRef.current
-    if (!video) return
-    setStatus('loading')
-    setError(null)
-    const camera = startCamera(video)
-    try {
-      const [{ landmarker, delegate: d }, stream] = await Promise.all([loadPoseLandmarker(), camera])
-      streamRef.current = stream
-      landmarkerRef.current = { landmarker, delegate: d }
-      setDelegate(d)
-      stopLoopRef.current = startPoseLoop(video, landmarker, onFrame)
-      setStatus('running')
-    } catch (err) {
-      // The camera may have started even though the model failed: turn it back off.
-      camera.then(stopCamera, () => {})
-      console.error(err)
-      setError(err instanceof Error ? err.message : String(err))
-      setStatus('error')
-    }
-  }
-
-  function stop() {
-    currentPipWindow()?.close()
-    stopLoopRef.current?.()
-    stopLoopRef.current = null
-    stopCamera(streamRef.current)
-    streamRef.current = null
-    captureRef.current = null
-    recordingRef.current = null
-    stopStretch()
-    setStatus('idle')
-    setReadout(EMPTY_READOUT)
+    // The slouch detector is work mode. Full frame rate here so the readouts stay smooth.
+    if (b) engine.startWorkMode(b, { maxFps: VISION.maxFps })
+    else engine.active.workMode?.stop()
   }
 
   function calibrate() {
     setError(null)
     setDrift(null)
     applyBaseline(null)
-    smootherRef.current.reset()
-    captureRef.current = createFrontCalibration()
+    const cal = engine.calibrate()
+    cal.onBaseline(applyBaseline)
+    void cal.result.then((outcome) => {
+      if (outcome.status === 'done') setDrift(outcome.drift)
+      else if (outcome.status === 'failed')
+        setError(`Calibration failed: only ${outcome.samples} usable frames. Make sure ears and shoulders are visible.`)
+    })
+  }
+
+  function startStretch() {
+    const handle = engine.runStretch({
+      stretchId,
+      side: stretchSide,
+      holdMs: VISION.debug.stretchHoldMs,
+      targetReps: VISION.debug.stretchTargetReps,
+      // Without a calibration, the runner captures rest from the first frames: sit neutral when you press Start.
+      baseline: baselineRef.current,
+    })
+    stretchRef.current = handle
+    setStretchOn(true)
+    setStretchEvents([])
+    void handle.result.then((r) => {
+      if (r.status !== 'done') return
+      const pct = Math.round(r.inPositionFraction * 100)
+      setStretchEvents((prev) => [
+        { at: now(), text: `result: done in ${(r.durationMs / 1000).toFixed(1)}s, ${pct}% of the time in position` },
+        ...prev,
+      ])
+    })
+  }
+
+  function stopStretch() {
+    stretchRef.current?.cancel()
+    stretchRef.current = null
+    window.speechSynthesis?.cancel()
+    setStretchOn(false)
+  }
+
+  async function popOut() {
+    try {
+      await popOutVision(engine, {
+        onClose: () => {
+          pipOpenRef.current = false
+          if (document.hidden) pipChangedWhileHiddenRef.current = true
+          setPipOpen(false)
+        },
+      })
+      pipOpenRef.current = true
+      if (document.hidden) pipChangedWhileHiddenRef.current = true
+      setPipOpen(true)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  function stop() {
+    currentPipWindow()?.close()
+    recordingRef.current = null
+    stopStretch()
+    vision.stop() // cancels calibration and work mode too
+    applyBaseline(null)
   }
 
   function record() {
-    const video = videoRef.current
-    if (!video) return
     recordingRef.current = {
       label: fixtureLabel.trim().replace(/[^\w-]+/g, '_'),
       startedAt: performance.now(),
-      aspect: video.videoWidth / video.videoHeight,
+      aspect: 0,
       frames: [],
     }
   }
 
-  const running = status === 'running'
   const busy = !!readout.capture || readout.recordingMs !== null
   const sustainPct = Math.min(100, (readout.badForMs / VISION.slouch.sustainMs) * 100)
+  const stretchState = stretchOn ? readout.stretch : null
+  const shownError = error ?? vision.error?.message ?? null
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-4 p-4 text-foreground">
       <header className="flex flex-wrap items-center gap-3">
         <h1 className="text-xl font-semibold">Vision debug</h1>
         <span className="font-mono text-xs text-muted-foreground">
-          {status}
-          {delegate && ` · ${delegate}`}
+          {vision.status}
+          {vision.delegate && ` · ${vision.delegate}`}
           {running && ` · ${readout.fps.toFixed(0)} fps`}
           {running && !readout.detected && ' · no person'}
           {DEMO_MODE && ' · DEMO_MODE'}
@@ -430,51 +334,44 @@ export default function VisionDebugPage() {
               Stop camera
             </Button>
           ) : (
-            <Button onClick={start} loading={status === 'loading'}>
+            <Button onClick={vision.start} loading={vision.status === 'starting'}>
               Start camera
             </Button>
           )}
         </div>
       </header>
 
-      {error && <p className="rounded-md border border-red-500/50 p-2 text-sm text-red-500">{error}</p>}
+      {shownError && <p className="rounded-md border border-red-500/50 p-2 text-sm text-red-500">{shownError}</p>}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <div className="flex flex-col gap-2">
+        <div className="relative">
           {pipOpen && (
             <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
               Camera is in the Picture-in-Picture window. Close it to bring the video back.
             </p>
           )}
-          {/* The stage moves into the PiP window on "Pop out" and back on close. Its home div
-              must have no other React children, or React would insert next to a node that's gone. */}
-          <div ref={stageHomeRef}>
-          <div ref={stageRef} className="relative overflow-hidden rounded-lg bg-black">
-          {/* Mirrored selfie view; landmarks stay in raw (unmirrored) coordinates. */}
-          <video ref={videoRef} className="block w-full -scale-x-100" muted playsInline />
-          <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 h-full w-full -scale-x-100" />
-          {running && (
+          {/* The engine's own video + skeleton element. popOutVision() moves it into PiP and back. */}
+          <VisionView engine={engine} className="min-h-48 overflow-hidden rounded-lg bg-black" />
+          {!pipOpen && running && (
             <div className="absolute top-2 left-2 rounded bg-black/60 px-2 py-0.5 font-mono text-xs text-white">
               {readout.fps.toFixed(0)} fps
               {baseline && (readout.slouching ? ' · SLOUCHING' : ' · ok')}
-              {hiddenNow && ` · tab hidden ${formatDuration(hiddenNow.durationMs)}`}
+              {readout.hidden && ` · tab hidden ${formatDuration(readout.hidden.durationMs)}`}
             </div>
           )}
-          {readout.capture && (
-            <div className="absolute inset-x-0 top-0 bg-black/60 p-3 text-center text-white">
+          {!pipOpen && readout.capture && (
+            <div className="absolute inset-x-0 top-0 rounded-t-lg bg-black/60 p-3 text-center text-white">
               <div className="text-lg font-semibold">
                 {readout.capture.phase === 'upright' ? 'Sit up straight' : 'Now sit naturally and work'}
               </div>
               <div className="font-mono text-sm">{Math.max(0, readout.capture.remainingMs / 1000).toFixed(1)}s</div>
             </div>
           )}
-          {readout.recordingMs !== null && (
+          {!pipOpen && readout.recordingMs !== null && (
             <div className="absolute right-2 bottom-2 rounded bg-red-600 px-2 py-1 font-mono text-xs text-white">
               REC {(readout.recordingMs / 1000).toFixed(1)}s
             </div>
           )}
-          </div>
-          </div>
         </div>
 
         <div className="flex flex-col gap-4">
@@ -519,7 +416,7 @@ export default function VisionDebugPage() {
             <ul className="max-h-32 overflow-auto font-mono text-xs">
               {events.map((e, i) => (
                 <li key={i}>
-                  {e.at} {e.event.type}
+                  {e.at} {e.text}
                 </li>
               ))}
             </ul>
@@ -532,7 +429,7 @@ export default function VisionDebugPage() {
                 className="rounded-md border bg-background px-2 py-1 text-sm"
                 value={stretchId}
                 onChange={(e) => setStretchId(e.target.value as VisionStretchId)}
-                disabled={!!stretchState}
+                disabled={stretchOn}
               >
                 {ENABLED_STRETCH_IDS.map((id) => (
                   <option key={id} value={id}>
@@ -545,13 +442,13 @@ export default function VisionDebugPage() {
                   className="rounded-md border bg-background px-2 py-1 text-sm"
                   value={stretchSide}
                   onChange={(e) => setStretchSide(e.target.value as Side)}
-                  disabled={!!stretchState}
+                  disabled={stretchOn}
                 >
                   <option value="left">left</option>
                   <option value="right">right</option>
                 </select>
               )}
-              {stretchState ? (
+              {stretchOn ? (
                 <Button size="sm" variant="outline" className="ml-auto" onClick={stopStretch}>
                   Stop
                 </Button>
@@ -615,14 +512,16 @@ export default function VisionDebugPage() {
                       .join(' · ')}
                   </p>
                 )}
-                <ul className="max-h-32 overflow-auto font-mono text-xs">
-                  {stretchEvents.map((e, i) => (
-                    <li key={i}>
-                      {e.at} {e.text}
-                    </li>
-                  ))}
-                </ul>
               </>
+            )}
+            {stretchOn && (
+              <ul className="max-h-32 overflow-auto font-mono text-xs">
+                {stretchEvents.map((e, i) => (
+                  <li key={i}>
+                    {e.at} {e.text}
+                  </li>
+                ))}
+              </ul>
             )}
           </section>
 

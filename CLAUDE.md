@@ -61,6 +61,10 @@ DeepSpace is alpha and its APIs change between 0.x versions. **Don't write DeepS
 src/
   config.ts              # app flags (see below)
   vision/                # Stephanie
+    engine/              # THE entry point for pages: import from '@/vision/engine'. createVisionEngine()
+                         # (camera, pose, metrics) runs tasks: calibrate(), startWorkMode(), runStretch(),
+                         # emits VisionEvents; React: useVisionEngine, VisionView, useVisionEvents,
+                         # useVisionSnapshot. Usage walkthrough at the top of engine/engine.ts
     config.ts            # every threshold, EMA alpha, duration. No magic numbers elsewhere
     pose.ts              # MediaPipe setup + detection loop
     metrics.ts           # landmarks → metrics (pure functions)
@@ -76,6 +80,7 @@ src/
     voice-lines.json     # static lines with stable IDs
     player.ts            # queue, no overlap, VOICE_MODE switching
   workmode/              # PiP widget, timers, notifications
+    vision-pip.ts        # popOutVision(engine): moves the engine's video into PiP (detection survives a hidden tab)
   pages/(app)/           # app pages (dynamic; providers mounted)
   pages/(app)/debug.tsx  # vision debug page: tune thresholds, record fixtures (devOnly in nav)
   pages/(app)/(protected)/  # pages that require sign-in
