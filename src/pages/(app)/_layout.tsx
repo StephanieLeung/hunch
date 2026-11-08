@@ -19,7 +19,7 @@
  */
 
 import { Suspense, type ReactNode } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router-dom'
 import { DeepSpaceAuthProvider, useAuthStatus } from 'deepspace'
 import { RecordProvider, RecordScope, AgentTools } from 'deepspace'
 import Navigation from '../../components/Navigation'
@@ -30,6 +30,7 @@ import { APP_NAME, SCOPE_ID } from '../../constants'
 import { schemas } from '../../schemas'
 
 export default function AppLayout() {
+  const location = useLocation()
   return (
     <DeepSpaceAuthProvider>
       {/* The prerendered landing owns the document <title> and React drops it
@@ -44,7 +45,11 @@ export default function AppLayout() {
               scroll too: a second scrollbar next to this one. */}
           <main className="relative flex-1 overflow-y-auto min-h-0">
             <Suspense fallback={<CatLoading />}>
-              <Outlet />
+              {/* Route change: a quick opacity fade-in on the new page (opacity only, so fixed
+                  children such as dialogs keep their positioning). */}
+              <div key={location.pathname} className="motion-safe:animate-[appear_180ms_ease-out_both]">
+                <Outlet />
+              </div>
             </Suspense>
           </main>
         </div>

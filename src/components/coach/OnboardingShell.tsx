@@ -45,7 +45,7 @@ export function StepProgress({ steps }: { steps: OnboardingStep[] }) {
                 step.status === 'skipped' && 'border-dashed border-input bg-transparent text-muted-foreground',
               )}
             >
-              {step.status === 'done' ? <Check className="size-4" strokeWidth={3} aria-hidden /> : i + 1}
+              {step.status === 'done' ? <Check className="size-4 animate-pop" strokeWidth={3} aria-hidden /> : i + 1}
             </span>
             <span
               className={cn(
@@ -60,7 +60,10 @@ export function StepProgress({ steps }: { steps: OnboardingStep[] }) {
               {step.status === 'done' && <span className="sr-only"> (done)</span>}
             </span>
             {i < steps.length - 1 && (
-              <span aria-hidden className={cn('h-0.5 min-w-3 flex-1 rounded-full', step.status === 'done' ? 'bg-ink' : 'bg-border')} />
+              <span
+                aria-hidden
+                className={cn('h-0.5 min-w-3 flex-1 rounded-full', step.status === 'done' ? 'animate-grow-x bg-ink' : 'bg-border')}
+              />
             )}
           </li>
         ))}
@@ -84,11 +87,16 @@ export interface OnboardingShellProps {
 }
 
 export function OnboardingShell({ steps, title, description, children, footer, layout = 'stack' }: OnboardingShellProps) {
+  // Keyed on the active step, so each step's heading rises in. The children (camera, pickers)
+  // are not keyed: remounting them would reset the camera and its video element.
+  const currentId = steps.find((s) => s.status === 'current')?.id
   const header = (
-    <header className="flex max-w-2xl flex-col gap-3">
-      <h1 className="text-4xl leading-none font-bold text-foreground sm:text-5xl">{title}</h1>
-      {description && <div className="text-lg leading-relaxed text-muted-foreground">{description}</div>}
-    </header>
+    <div key={currentId} className="animate-rise">
+      <header className="flex max-w-2xl flex-col gap-3">
+        <h1 className="text-4xl leading-none font-bold text-foreground sm:text-5xl">{title}</h1>
+        {description && <div className="text-lg leading-relaxed text-muted-foreground">{description}</div>}
+      </header>
+    </div>
   )
 
   if (layout === 'split') {

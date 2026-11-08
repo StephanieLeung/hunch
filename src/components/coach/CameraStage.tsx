@@ -93,7 +93,7 @@ export function CameraStage({
       {/* Instruction, announced when it changes */}
       <div aria-live="polite" className="pointer-events-none absolute inset-x-0 top-4 flex justify-center px-4">
         {status === 'capturing' && prompt && (
-          <div className="flex max-w-md flex-col items-center rounded-3xl border-2 border-navy bg-butter px-6 py-3 text-center shadow-[0_8px_20px_-8px_rgba(18,50,80,0.6)]">
+          <div key={prompt} className="animate-pop flex max-w-md flex-col items-center rounded-3xl border-2 border-navy bg-butter px-6 py-3 text-center shadow-[0_8px_20px_-8px_rgba(18,50,80,0.6)]">
             <span className="font-display text-2xl leading-tight font-bold text-navy sm:text-3xl">{prompt}</span>
             {detail && <span className="text-base text-navy">{detail}</span>}
           </div>

@@ -192,6 +192,78 @@
 }
 
 /*
+ * Purposeful motion (see DESIGN.md: one authored moment per screen, ease-out,
+ * transform and opacity only). Each entrance fills forwards, so the element
+ * rests on its final frame; the reduced-motion guard snaps it there.
+ *
+ * Stagger: `--i` (row index, capped at 6 steps) and `--delay` (an optional
+ * lead-in) set the start time inline, e.g. style={{ '--i': i }}.
+ */
+:root {
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes pop {
+  from { opacity: 0; transform: scale(0.8); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes ripple {
+  from { opacity: 0.7; transform: scale(0.9); }
+  to { opacity: 0; transform: scale(1.35); }
+}
+
+@keyframes settle {
+  from { transform: translateY(-6px) rotate(-4deg); }
+  to { transform: none; }
+}
+
+@keyframes grow-x {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@utility animate-rise {
+  animation: rise 420ms var(--ease-out) both;
+  animation-delay: calc(var(--delay, 0ms) + min(var(--i, 0), 6) * 70ms);
+}
+
+@utility animate-pop {
+  animation: pop 320ms var(--ease-out) both;
+  animation-delay: var(--delay, 0ms);
+}
+
+@utility animate-ripple {
+  animation: ripple 700ms var(--ease-out) both;
+}
+
+@utility animate-settle {
+  animation: settle 400ms var(--ease-out) both;
+}
+
+@utility animate-grow-x {
+  animation: grow-x 500ms var(--ease-out) both;
+  transform-origin: left center;
+}
+
+/*
+ * Scroll reveal: an element rises in as it enters the viewport. Only where the
+ * browser drives animations from scroll; elsewhere it is simply visible.
+ */
+@supports (animation-timeline: view()) {
+  .reveal-on-scroll {
+    animation: rise linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 35%;
+  }
+}
+
+/*
  * Animation keyframes for shadcn components.
  * These replace the tailwindcss-animate plugin which is not compatible with Tailwind v4.
  */
@@ -283,6 +355,10 @@
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
+    }
+    /* Scroll-driven reveals would still move with the scroll: show them at rest. */
+    .reveal-on-scroll {
+      animation: none !important;
     }
   }
 

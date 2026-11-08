@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { comparePlans, postureIssues, type PostureIssue } from '@/lib/posture-report'
 import type { DriftSummary } from '@/vision/calibration'
 import { Cat } from './Cat'
@@ -46,8 +47,8 @@ export function WorkReport({ drift, minutesLabel, before, after }: WorkReportPro
           </div>
         ) : (
           <ul className="flex flex-col gap-5">
-            {issues.map((issue) => (
-              <IssueRow key={issue.id} issue={issue} />
+            {issues.map((issue, i) => (
+              <IssueRow key={issue.id} issue={issue} index={i} />
             ))}
           </ul>
         )}
@@ -56,10 +57,10 @@ export function WorkReport({ drift, minutesLabel, before, after }: WorkReportPro
   )
 }
 
-function IssueRow({ issue }: { issue: PostureIssue }) {
+function IssueRow({ issue, index }: { issue: PostureIssue; index: number }) {
   const pct = formatPercent(issue.share)
   return (
-    <li className="flex flex-col gap-2">
+    <li className="animate-rise flex flex-col gap-2" style={{ '--i': index } as CSSProperties}>
       <div className="flex items-end gap-3">
         <div className="min-w-0 flex-1">
           <p className="font-semibold text-foreground">{issue.label}</p>

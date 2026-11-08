@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { Cat } from './Cat'
 import { sidesLabel, STRETCHES } from './stretches'
 import type { Plan, PlanStretch } from './types'
@@ -49,7 +49,7 @@ export function PlanView({ plan, insight, insightNote, compact = false, actions 
           aria-label="Stretches in your plan"
         >
           {plan.stretches.map((s, i) => (
-            <li key={s.id} className="flex items-center gap-3 py-2.5">
+            <li key={s.id} className="animate-rise flex items-center gap-3 py-2.5" style={{ '--i': i } as CSSProperties}>
               <Cat pose={s.id} className="size-11 shrink-0" />
               <span className="min-w-0 flex-1 truncate font-semibold text-foreground">
                 <span className="sr-only">{i + 1}. </span>
@@ -68,7 +68,7 @@ export function PlanView({ plan, insight, insightNote, compact = false, actions 
     <div className="flex flex-col gap-6">
       <p className="max-w-2xl text-lg text-foreground">{plan.summary}</p>
       {insight && (
-        <div className="flex max-w-2xl items-center gap-4 rounded-3xl bg-butter px-5 py-4">
+        <div className="animate-rise flex max-w-2xl items-center gap-4 rounded-3xl bg-butter px-5 py-4">
           <span className="flex shrink-0 items-end" aria-hidden>
             <Cat pose="slouch" className="size-14" />
             <Cat pose="tall" className="-ml-3 size-14" />
@@ -81,7 +81,7 @@ export function PlanView({ plan, insight, insightNote, compact = false, actions 
       )}
       <ol className="flex flex-col divide-y divide-border rounded-3xl border-2 border-border bg-card">
         {plan.stretches.map((s, i) => (
-          <li key={s.id} className="flex items-start gap-4 px-5 py-4">
+          <li key={s.id} className="animate-rise flex items-start gap-4 px-5 py-4" style={{ '--i': i } as CSSProperties}>
             <span className="mt-1 grid size-8 shrink-0 place-items-center rounded-full border-2 border-ink font-display text-base font-bold text-ink">
               {i + 1}
             </span>

@@ -6,6 +6,7 @@
  * animation ends on its final frame under reduced motion.
  */
 
+import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { Lock } from 'lucide-react'
 import { Seo } from '../components/Seo'
@@ -15,7 +16,7 @@ import { APP_NAME } from '../constants'
 import { seo } from '../seo'
 
 const CTA =
-  'inline-flex h-14 items-center justify-center rounded-full border-2 border-navy bg-pink px-8 font-display text-xl font-bold text-navy shadow-[0_8px_20px_-8px_rgba(33,53,83,0.55)] outline-none transition-[background-color,transform] duration-150 hover:bg-pink-hover active:translate-y-px focus-visible:ring-[3px] focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-background'
+  'inline-flex h-14 items-center justify-center rounded-full border-2 border-navy bg-pink px-8 font-display text-xl font-bold text-navy shadow-[0_8px_20px_-8px_rgba(33,53,83,0.55)] outline-none transition-[background-color,transform,box-shadow] duration-200 ease-out hover:bg-pink-hover active:translate-y-px focus-visible:ring-[3px] focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-background'
 
 /** The hero cat, mid "cat" stretch, with the joints the pose model tracks. */
 function StretchCat() {
@@ -116,16 +117,16 @@ export default function Landing() {
           </header>
 
           <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 pt-6 sm:px-8 sm:pt-10">
-            <h1 className="max-w-[14ch] text-[clamp(3.25rem,8.5vw,6rem)] leading-[0.92] font-extrabold tracking-[-0.02em] lg:max-w-none">
+            <h1 className="animate-rise max-w-[14ch] text-[clamp(3.25rem,8.5vw,6rem)] leading-[0.92] font-extrabold tracking-[-0.02em] lg:max-w-none">
               Stretch like you mean it.
             </h1>
             <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
-            <p className="max-w-xl text-lg leading-relaxed sm:text-xl">
+            <p className="animate-rise max-w-xl text-lg leading-relaxed sm:text-xl" style={{ '--delay': '160ms' } as CSSProperties}>
               A free posture coach in your browser. It notices when you slouch, nudges you gently, and a voice coach
               talks you through your stretches.
             </p>
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-3 lg:flex-row-reverse lg:pb-1">
-              <Link to="/scan" className={`${CTA} relative z-10`}>
+            <div className="animate-rise flex flex-wrap items-center gap-x-6 gap-y-3 lg:flex-row-reverse lg:pb-1" style={{ '--delay': '260ms' } as CSSProperties}>
+              <Link to="/scan" className={`${CTA} relative z-10 hover:-translate-y-0.5 hover:shadow-[0_12px_24px_-10px_rgba(33,53,83,0.6)]`}>
                 Start your posture scan
               </Link>
               <a
@@ -140,7 +141,7 @@ export default function Landing() {
 
           {/* Below lg the cat follows the copy; from lg it stands in the empty right half, paws on the floor */}
           <div className="flex flex-col lg:mt-auto">
-            <div className="px-2 pt-8 sm:px-8 lg:pointer-events-none lg:absolute lg:right-[11%] lg:bottom-4 lg:left-[18%] lg:px-0 lg:pt-0">
+            <div className="animate-rise px-2 pt-8 sm:px-8 lg:pointer-events-none lg:absolute lg:right-[11%] lg:bottom-4 lg:left-[18%] lg:px-0 lg:pt-0" style={{ '--delay': '380ms' } as CSSProperties}>
               <StretchCat />
             </div>
             <p className="flex items-center gap-2 px-4 py-5 text-sm font-semibold sm:px-8 lg:mx-auto lg:w-full lg:max-w-7xl lg:pb-10">
@@ -171,7 +172,7 @@ export default function Landing() {
             <h2 className="text-5xl leading-[0.95] font-extrabold sm:text-6xl">It notices. Gently.</h2>
             <ol className="flex flex-col gap-6">
               {STEPS.map((step, i) => (
-                <li key={step.title} className="flex gap-4">
+                <li key={step.title} className="reveal-on-scroll flex gap-4">
                   <span className="grid size-10 shrink-0 place-items-center rounded-full border-2 border-navy bg-butter font-display text-lg font-bold text-navy">
                     {i + 1}
                   </span>
@@ -205,7 +206,7 @@ export default function Landing() {
             </div>
             <ul className="grid grid-cols-2 gap-6 md:grid-cols-4">
               {PLAN_STRETCH_IDS.map((id) => (
-                <li key={id} className="flex flex-col items-center gap-2 text-center">
+                <li key={id} className="reveal-on-scroll flex flex-col items-center gap-2 text-center">
                   <Cat pose={id} className="size-32" />
                   <span className="font-display text-lg leading-tight font-bold">{STRETCHES[id].name}</span>
                 </li>
@@ -227,7 +228,7 @@ export default function Landing() {
             </div>
             <div className="relative flex flex-col items-start sm:flex-row sm:items-end">
               <Cat pose="rest" className="relative z-10 -mb-7 ml-2 size-36 shrink-0 sm:mb-0 sm:-mr-10 sm:ml-0 sm:size-52" />
-              <figure className="relative w-full flex-1 rounded-[1.75rem] bg-card p-5 text-ink sm:pl-12 dark:border-2 dark:border-border">
+              <figure className="reveal-on-scroll relative w-full flex-1 rounded-[1.75rem] bg-card p-5 text-ink sm:pl-12 dark:border-2 dark:border-border">
                 <figcaption className="font-display text-xl leading-tight font-bold">Everything we save</figcaption>
                 <dl className="mt-3 flex flex-col divide-y divide-border font-display text-lg">
                   {[

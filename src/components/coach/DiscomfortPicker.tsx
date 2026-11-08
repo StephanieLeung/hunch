@@ -32,7 +32,7 @@ export function DiscomfortPicker({ value, onChange, disabled }: DiscomfortPicker
             <label
               key={area}
               className={cn(
-                'group flex cursor-pointer items-center gap-4 rounded-3xl border-2 bg-card px-5 py-4 transition-colors duration-150',
+                'group flex cursor-pointer items-center gap-4 rounded-3xl border-2 bg-card px-5 py-4 transition-[background-color,border-color,transform] duration-150 active:scale-[0.99]',
                 'has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ink has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-background',
                 checked ? 'border-navy bg-butter' : 'border-border hover:border-input',
               )}
@@ -49,9 +49,10 @@ export function DiscomfortPicker({ value, onChange, disabled }: DiscomfortPicker
               </span>
               <span
                 aria-hidden
+                key={checked ? 'on' : 'off'}
                 className={cn(
                   'grid size-7 shrink-0 place-items-center rounded-full border-2 transition-colors duration-150',
-                  checked ? 'border-navy bg-navy text-butter' : 'border-input bg-card text-transparent',
+                  checked ? 'animate-pop border-navy bg-navy text-butter' : 'border-input bg-card text-transparent',
                 )}
               >
                 <Check className="size-4" strokeWidth={3} />

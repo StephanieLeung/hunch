@@ -40,6 +40,8 @@ function RepCounter({ count, target }: { count: number; target: number }) {
             className={cn(
               'size-4 rounded-full border-2 border-ink transition-colors duration-200',
               i < count ? 'bg-teal' : 'bg-card',
+              // The rep that just landed pops in.
+              i === count - 1 && 'animate-pop',
             )}
           />
         ))}

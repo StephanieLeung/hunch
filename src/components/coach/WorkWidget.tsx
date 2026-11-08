@@ -129,7 +129,11 @@ export function WorkWidget({
               {camera}
             </CameraFrame>
           ) : (
-            <Cat pose={copy.pose} className="shrink-0" style={{ ...icon(118), translate: `0 ${u(8)}` }} />
+            <Cat
+              pose={copy.pose}
+              className={cn('shrink-0', status === 'slouching' && 'animate-settle')}
+              style={{ ...icon(118), translate: `0 ${u(8)}` }}
+            />
           )}
           <div className="flex min-w-0 flex-col" style={{ gap: u(2) }} aria-live="polite">
             <p

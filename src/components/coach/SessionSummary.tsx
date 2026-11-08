@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { Cat } from './Cat'
+import { CountUp } from './CountUp'
 import { formatPercent } from './format'
 
 export interface SessionSummaryProps {
@@ -26,11 +27,11 @@ export function SessionSummary({ completed, total, inPositionFraction, nudges, r
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-4 py-10 sm:px-6">
       {/* The ending: the cat opening up on a sky field, saying the recap it just spoke. */}
-      <section className="flex flex-col items-center gap-6 rounded-[2rem] bg-sky-field px-6 py-8 sm:flex-row sm:items-end sm:px-10 sm:py-10">
+      <section className="animate-rise flex flex-col items-center gap-6 rounded-[2rem] bg-sky-field px-6 py-8 sm:flex-row sm:items-end sm:px-10 sm:py-10">
         <Cat pose="chest_opener" className="size-44 shrink-0 sm:size-52" />
         <div className="flex w-full flex-col gap-4">
           <h1 className="text-5xl leading-none font-extrabold text-ink sm:text-6xl">Session done</h1>
-          <p className="rounded-3xl rounded-bl-md border-2 border-navy bg-butter px-5 py-4 text-xl leading-relaxed text-navy">
+          <p className="animate-pop origin-bottom-left rounded-3xl rounded-bl-md border-2 border-navy bg-butter px-5 py-4 text-xl leading-relaxed text-navy" style={{ '--delay': '320ms' } as CSSProperties}>
             {recap}
           </p>
         </div>
@@ -43,10 +44,16 @@ export function SessionSummary({ completed, total, inPositionFraction, nudges, r
             facts.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2',
           )}
         >
-          {facts.map((f) => (
-            <div key={f.label} className="flex flex-col gap-1 py-4 sm:px-5 sm:first:pl-0">
+          {facts.map((f, i) => (
+            <div
+              key={f.label}
+              className="animate-rise flex flex-col gap-1 py-4 sm:px-5 sm:first:pl-0"
+              style={{ '--i': i, '--delay': '420ms' } as CSSProperties}
+            >
               <dt className="order-2 text-muted-foreground">{f.label}</dt>
-              <dd className="order-1 font-display text-5xl leading-none font-bold text-foreground tabular-nums">{f.value}</dd>
+              <dd className="order-1 font-display text-5xl leading-none font-bold text-foreground tabular-nums">
+                <CountUp value={f.value} />
+              </dd>
             </div>
           ))}
         </dl>
