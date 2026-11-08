@@ -80,9 +80,14 @@ src/
   pages/(app)/debug.tsx  # vision debug page: tune thresholds, record fixtures (devOnly in nav)
   pages/(app)/(protected)/  # pages that require sign-in
   schemas/               # profile, plan, sessions collections
+  lib/coach-api.ts       # typed client for /api/coach/* (sends the JWT as Bearer)
   server/
     coach-routes.ts      # /api/coach/* (plan, intro, summary, tts)
+    coach-schemas.ts     # the /api/coach contract: zod request/response schemas, size caps
     prompts.ts           # all Gemini prompts in one place
+    fallbacks.ts         # built-in plan/intro/summary when Gemini is missing or fails
+    gemini.ts            # Gemini fetch + GEMINI_MODEL
+    elevenlabs.ts        # ElevenLabs TTS fetch + ELEVENLABS_MODEL
     stretch-library.ts   # stretch IDs + names shared with the client
 scripts/generate-voice-lines.ts
 public/audio/<id>.mp3    # committed

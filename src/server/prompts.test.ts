@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest'
+import { buildIntroPrompt, buildPlanPrompt, buildSummaryPrompt, formatDuration } from './prompts'
+import { STRETCH_IDS } from './stretch-library'
+import { PLAN_REQUEST, SUMMARY_REQUEST } from './test-fixtures'
+
+describe('buildPlanPrompt', () => {
+  const { system, user } = buildPlanPrompt(PLAN_REQUEST)
+
+  it('lists every stretch in the library', () => {
+    for (const id of STRETCH_IDS) expect(system).toContain(`- ${id}:`)
+  })
+
+  it('describes the front-view numbers in words', () => {
+    expect(user).toContain('Slouched 42% of the time')
+    expect(user).toContain('Neck looked shorter')
+    expect(user).toContain('15% on average, 30% at worst, past the slouch threshold 40% of the time')
+    expect(user).toContain('2.4° on average')
+  })
+
+  it('shows a better-than-baseline average as zero, not negative', () => {
+    expect(user).toContain('Head tilted to one side: 0.0° on average')
+  })
+
+  it('includes the side view and discomfort areas', () => {
+    expect(user).toContain('Head sits 12° further forward')
+    expect(user).toContain('Looks down 8° more')
+    expect(user).toContain('Discomfort reported: neck, shoulders.')
+  })
+
+  it('leaves out the side view when there is none, and says when the front scan is missing', () => {
+    const p = buildPlanPrompt({ discomfortAreas: ['upper_back', 'wrists'] })
+    expect(p.user).not.toContain('Side view')
+    expect(p.user).toContain('Front view: no scan')
+    expect(p.user).toContain('Discomfort reported: upper back, wrists.')
+  })
+
+  it('warns that no stretch targets the wrists', () => {
+    expect(system).toContain('No stretch in the library targets the wrists')
+  })
+})
+
+describe('buildIntroPrompt', () => {
+  it('names the stretches in order and the session number', () => {
+    const { system, user } = buildIntroPrompt({
+      stretches: ['chest_opener', 'neck_tilt'],
+      discomfortAreas: ['neck'],
+      sessionNumber: 1,
+    })
+    expect(system).toContain('Name the first stretch')
+    expect(user).toContain('Stretches in order: Chest opener, Neck side tilt.')
+    expect(user).toContain('first session')
+  })
+})
+
+describe('buildSummaryPrompt', () => {
+  const { user } = buildSummaryPrompt(SUMMARY_REQUEST)
+
+  it('includes completion and form numbers', () => {
+    expect(user).toContain('2 of 3 stretches completed in 4 minutes')
+    expect(user).toContain('Neck side tilt: completed; in the correct position 85% of the hold; 2 form corrections.')
+    expect(user).toContain('Cross-body shoulder stretch: not completed; in the correct position 30% of the hold')
+  })
+
+  it('reports reps for rep stretches', () => {
+    expect(user).toContain('Shoulder shrugs: completed; 10 of 10 reps; 0 form corrections.')
+  })
+
+  it('includes work mode', () => {
+    expect(user).toContain('Work mode before this break: 52 minutes, 3 posture nudges.')
+  })
+})
+
+describe('formatDuration', () => {
+  it('uses seconds under a minute, then minutes', () => {
+    expect(formatDuration(45)).toBe('45 seconds')
+    expect(formatDuration(70)).toBe('1 minute')
+    expect(formatDuration(250)).toBe('4 minutes')
+  })
+})

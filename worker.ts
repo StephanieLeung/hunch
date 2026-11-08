@@ -26,6 +26,7 @@ import { tasks as cronTasks, runTask as runCronTask } from './src/cron.js'
 import { runJob } from './src/jobs.js'
 import { schemas } from './src/schemas.js'
 import { registerActionRoutes } from './src/server/action-routes.js'
+import { registerCoachRoutes } from './src/server/coach-routes.js'
 import {
   registerAuthAndIntegrationRoutes,
   registerPlatformProxyRoutes,
@@ -118,6 +119,14 @@ export interface Env extends DOBindings<typeof __DO_MANIFEST__> {
    * an authenticated app owner/admin. deepspace dev/test set it locally.
    */
   ALLOW_DEBUG_ROUTES?: string
+  /**
+   * Our own provider keys (DeepSpace secrets store), used only by
+   * src/server/coach-routes.ts. Optional: without them the coach routes fall
+   * back (built-in plan/text, or 503 for TTS) instead of failing.
+   */
+  GEMINI_API_KEY?: string
+  ELEVENLABS_API_KEY?: string
+  ELEVENLABS_VOICE_ID?: string
 }
 
 export type AppContext = { Bindings: Env }
@@ -143,6 +152,8 @@ registerAgent(app, {
   tools: buildTools,
   inApp: schemas.some((schema) => schema.name === AI_CHATS_SCHEMA.name),
 })
+// Posture coach: Gemini + ElevenLabs with our own keys, sign-in required.
+registerCoachRoutes(app, resolveAuth)
 registerPlatformProxyRoutes(app)
 registerStaticRoutes(app)
 
