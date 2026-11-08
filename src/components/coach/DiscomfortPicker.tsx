@@ -33,7 +33,7 @@ export function DiscomfortPicker({ value, onChange, disabled }: DiscomfortPicker
               key={area}
               className={cn(
                 'group flex cursor-pointer items-center gap-4 rounded-3xl border-2 bg-card px-5 py-4 transition-colors duration-150',
-                'has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-navy/45 has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-background',
+                'has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ink/45 has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-background',
                 checked ? 'border-navy bg-butter' : 'border-border hover:border-input',
               )}
             >
@@ -44,8 +44,8 @@ export function DiscomfortPicker({ value, onChange, disabled }: DiscomfortPicker
                 onChange={(e) => toggle(area, e.target.checked)}
               />
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="font-display text-xl leading-tight font-bold text-foreground">{DISCOMFORT_LABELS[area]}</span>
-                <span className="text-sm text-muted-foreground">{HINTS[area]}</span>
+                <span className={cn('font-display text-xl leading-tight font-bold', checked ? 'text-navy' : 'text-foreground')}>{DISCOMFORT_LABELS[area]}</span>
+                <span className={cn('text-sm', checked ? 'text-navy/75' : 'text-muted-foreground')}>{HINTS[area]}</span>
               </span>
               <span
                 aria-hidden

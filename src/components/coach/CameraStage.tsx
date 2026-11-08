@@ -28,7 +28,7 @@ function CountdownRing({ remainingMs, totalMs }: { remainingMs: number; totalMs:
   return (
     <div className="relative grid size-20 place-items-center rounded-full bg-card shadow-[0_6px_16px_-6px_rgba(18,50,80,0.5)]" role="timer" aria-label={`${formatSeconds(remainingMs)} seconds left`}>
       <svg viewBox="0 0 64 64" className="absolute inset-0 size-full -rotate-90" aria-hidden>
-        <circle cx={32} cy={32} r={r} fill="none" strokeWidth={6} className="stroke-sky" />
+        <circle cx={32} cy={32} r={r} fill="none" strokeWidth={6} className="stroke-sky-field" />
         <circle
           cx={32}
           cy={32}
@@ -36,23 +36,23 @@ function CountdownRing({ remainingMs, totalMs }: { remainingMs: number; totalMs:
           fill="none"
           strokeWidth={6}
           strokeLinecap="round"
-          className="stroke-navy transition-[stroke-dashoffset] duration-200 ease-linear"
+          className="stroke-ink transition-[stroke-dashoffset] duration-200 ease-linear"
           strokeDasharray={c}
           strokeDashoffset={c * (1 - left)}
         />
       </svg>
-      <span className="font-display text-3xl leading-none font-bold text-navy tabular-nums">{formatSeconds(remainingMs)}</span>
+      <span className="font-display text-3xl leading-none font-bold text-ink tabular-nums">{formatSeconds(remainingMs)}</span>
     </div>
   )
 }
 
 function StageMessage({ icon, title, body, action }: { icon: ReactNode; title: string; body: string; action?: ReactNode }) {
   return (
-    <div className="absolute inset-0 grid place-items-center bg-sky/95 p-6 text-center">
+    <div className="absolute inset-0 grid place-items-center bg-sky-field/95 p-6 text-center">
       <div className="flex max-w-sm flex-col items-center gap-3">
         {icon}
-        <p className="font-display text-2xl leading-tight font-bold text-navy">{title}</p>
-        <p className="text-sm text-navy">{body}</p>
+        <p className="font-display text-2xl leading-tight font-bold text-ink">{title}</p>
+        <p className="text-sm text-ink">{body}</p>
         {action}
       </div>
     </div>
@@ -73,7 +73,7 @@ export function CameraStage({
     <button
       type="button"
       onClick={onRetry}
-      className="mt-1 inline-flex h-10 items-center rounded-full border-2 border-navy bg-primary px-5 text-sm font-semibold text-navy outline-none focus-visible:ring-[3px] focus-visible:ring-navy/45 focus-visible:ring-offset-2"
+      className="mt-1 inline-flex h-10 items-center rounded-full border-2 border-navy bg-primary px-5 text-sm font-semibold text-navy outline-none hover:bg-pink-hover focus-visible:ring-[3px] focus-visible:ring-ink/45 focus-visible:ring-offset-2 focus-visible:ring-offset-sky-field"
     >
       Try again
     </button>
@@ -82,7 +82,7 @@ export function CameraStage({
   return (
     <div
       className={cn(
-        'relative aspect-[4/3] w-full overflow-hidden rounded-[1.75rem] border-[3px] border-navy bg-navy-deep',
+        'relative aspect-[4/3] w-full overflow-hidden rounded-[1.75rem] border-[3px] border-ink bg-navy-deep dark:border-ink/70',
         className,
       )}
     >
@@ -122,7 +122,7 @@ export function CameraStage({
       )}
       {status === 'blocked' && (
         <StageMessage
-          icon={<CameraOff className="size-10 text-navy" aria-hidden />}
+          icon={<CameraOff className="size-10 text-ink" aria-hidden />}
           title="The camera is blocked"
           body="Allow camera access from the icon in your address bar, then try again."
           action={retry}
@@ -130,7 +130,7 @@ export function CameraStage({
       )}
       {status === 'failed' && (
         <StageMessage
-          icon={<ScanFace className="size-10 text-navy" aria-hidden />}
+          icon={<ScanFace className="size-10 text-ink" aria-hidden />}
           title="We couldn't see your ears and shoulders"
           body="Sit back a little so your head and both shoulders fit in the frame, then try again."
           action={retry}

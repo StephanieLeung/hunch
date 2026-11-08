@@ -1,26 +1,41 @@
 <!DOCTYPE html>
 <!--
-  Active theme is set on the <html> element below.
-  To switch themes, change `data-theme` to any id defined in src/themes.ts.
-  Color values per theme live in src/themes.css.
+  Active theme lives in `data-theme` on the <html> element below. The static
+  value is the no-JS fallback; the inline script in <head> replaces it before
+  first paint from the user's Light / Dark / System preference.
+  Theme ids are in src/themes.ts, colors in src/themes.css.
 -->
 <html lang="en" data-theme="sky">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--
+      Theme before first paint: resolve the stored preference ("light" |
+      "dark" | missing = system) to a theme id. Mirrors src/theme-preference.ts
+      (THEME_STORAGE_KEY and resolveTheme): keep them in sync.
+    -->
+    <script>
+      (function () {
+        var pref = null;
+        try { pref = localStorage.getItem('hunch:theme'); } catch (e) {}
+        var dark = pref === 'dark' || (pref !== 'light' && !!window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.setAttribute('data-theme', dark ? 'night' : 'sky');
+      })();
+    </script>
     <link rel="icon" href="/favicon.ico" />
     <title>Hunch</title>
     <link rel="preload" href="/fonts/baloo2-latin-wght.woff2" as="font" type="font/woff2" crossorigin />
     <!--
       First-paint background, keyed to the data-theme attribute above.
       Without this the browser paints white until the CSS bundle arrives,
-      a visible flash. Each value mirrors --color-background
+      a visible flash (a hard one on the night theme). Each value mirrors --color-background
       in src/styles.css / src/themes.css; keep them in sync when adding or
       editing themes.
     -->
     <style>
       html { background-color: #f4f8fd; color-scheme: light; }
       html[data-theme="sky"] { background-color: #f4f8fd; color-scheme: light; }
+      html[data-theme="night"] { background-color: #0f1a2b; color-scheme: dark; }
       /* Add one line per theme you create, mirroring its --color-background. */
     </style>
   </head>

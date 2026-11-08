@@ -21,24 +21,27 @@ const COPY: Record<PostureStatus, { title: string; body: string; pose: CatPose }
 }
 
 const BUTTON =
-  'inline-flex h-8 items-center gap-1.5 rounded-full border-2 border-navy bg-white px-3 text-xs font-semibold text-navy outline-none transition-colors hover:bg-sky focus-visible:ring-[3px] focus-visible:ring-navy/45'
+  'inline-flex h-8 items-center gap-1.5 rounded-full border-2 border-ink bg-card px-3 text-xs font-semibold text-ink outline-none transition-colors hover:bg-sky-field focus-visible:ring-[3px] focus-visible:ring-ink/45'
 
 /**
  * Work-mode widget, laid out for a ~320×180 Document Picture-in-Picture
- * window. Fully self-contained: it sets its own data-theme so the tokens
- * resolve in any document, and uses no portals, tooltips or page context.
- * The PiP host must copy the app's stylesheets into the window.
+ * window. Self-contained: no portals, tooltips or page context. The PiP host
+ * must copy the app's stylesheets into the window; openPipWindow does, along
+ * with <html data-theme>, and theme changes are pushed to the open window
+ * (src/theme-preference.ts), so the widget follows Light / Dark / System.
+ *
+ * Gold (slouching) is a sticker colour in both themes, so that state keeps
+ * navy ink; every other state sits on a themed field and uses ink.
  */
 export function WorkWidget({ status, nextBreakMs, onPauseToggle, onStop, className }: WorkWidgetProps) {
   const copy = COPY[status]
   const paused = status === 'paused'
   return (
     <section
-      data-theme="sky"
       aria-label="Hunch work mode"
       className={cn(
-        'flex h-[180px] w-[320px] flex-col overflow-hidden font-sans text-navy transition-colors duration-500',
-        status === 'slouching' ? 'bg-posture-nudge' : status === 'good' ? 'bg-sky' : 'bg-muted',
+        'flex h-[180px] w-[320px] flex-col overflow-hidden font-sans transition-colors duration-500',
+        status === 'slouching' ? 'bg-posture-nudge text-navy' : status === 'good' ? 'bg-sky-field text-ink' : 'bg-muted text-ink',
         className,
       )}
     >
@@ -49,9 +52,9 @@ export function WorkWidget({ status, nextBreakMs, onPauseToggle, onStop, classNa
             <span
               aria-hidden
               className={cn(
-                'size-2.5 shrink-0 rounded-full border-2 border-navy',
+                'size-2.5 shrink-0 rounded-full border-2 border-current',
                 status === 'good' && 'bg-posture-good',
-                status === 'slouching' && 'bg-navy',
+                status === 'slouching' && 'bg-current',
                 (status === 'away' || paused) && 'bg-transparent',
               )}
             />
@@ -60,7 +63,7 @@ export function WorkWidget({ status, nextBreakMs, onPauseToggle, onStop, classNa
           <p className="text-sm leading-snug">{copy.body}</p>
         </div>
       </div>
-      <div className="flex h-12 shrink-0 items-center gap-2 border-t-2 border-navy/15 bg-white/70 px-3">
+      <div className="flex h-12 shrink-0 items-center gap-2 border-t-2 border-ink/15 bg-card/70 px-3 text-ink dark:bg-card">
         <p className="mr-auto text-xs leading-tight">
           {paused ? (
             'Break timer paused'

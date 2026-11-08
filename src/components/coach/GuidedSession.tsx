@@ -38,7 +38,7 @@ function RepCounter({ count, target }: { count: number; target: number }) {
           <li
             key={i}
             className={cn(
-              'size-4 rounded-full border-2 border-navy transition-colors duration-200',
+              'size-4 rounded-full border-2 border-ink transition-colors duration-200',
               i < count ? 'bg-teal' : 'bg-card',
             )}
           />
@@ -84,7 +84,7 @@ export function GuidedSession({
       <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         {/* Camera with the cat demonstrating, inset */}
         <div className="relative">
-          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[1.75rem] border-[3px] border-navy bg-navy-deep">
+          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[1.75rem] border-[3px] border-ink bg-navy-deep dark:border-ink/70">
             <div className="absolute inset-0 -scale-x-100 [&>*]:absolute [&>*]:inset-0 [&>*]:size-full [&>video]:object-cover">
               {media}
             </div>
@@ -108,7 +108,7 @@ export function GuidedSession({
               inPosition ? 'bg-teal text-navy' : 'bg-muted text-foreground',
             )}
           >
-            <span aria-hidden className={cn('size-2.5 rounded-full border-2 border-navy', inPosition ? 'bg-navy' : 'bg-transparent')} />
+            <span aria-hidden className={cn('size-2.5 rounded-full border-2 border-current', inPosition ? 'bg-current' : 'bg-transparent')} />
             {inPosition ? 'In position' : 'Ease back into position'}
           </p>
 
@@ -130,8 +130,8 @@ export function GuidedSession({
             <li
               key={i}
               className={cn(
-                'h-2.5 rounded-full border-2 border-navy',
-                i === stepIndex ? 'w-6 bg-butter' : i < stepIndex ? 'w-2.5 bg-navy' : 'w-2.5 bg-card',
+                'h-2.5 rounded-full border-2 border-ink',
+                i === stepIndex ? 'w-6 bg-butter' : i < stepIndex ? 'w-2.5 bg-ink' : 'w-2.5 bg-card',
               )}
             />
           ))}

@@ -25,7 +25,7 @@ export function BuildingPlan({ areas = [] }: { areas?: DiscomfortArea[] }) {
         {[0, 1, 2].map((i) => (
           <span
             key={i}
-            className="size-2.5 rounded-full bg-navy motion-safe:animate-[dot-bob_1.2s_ease-in-out_infinite]"
+            className="size-2.5 rounded-full bg-ink motion-safe:animate-[dot-bob_1.2s_ease-in-out_infinite]"
             style={{ animationDelay: `${i * 160}ms` }}
           />
         ))}

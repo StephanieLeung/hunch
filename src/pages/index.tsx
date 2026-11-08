@@ -10,11 +10,12 @@ import { Link } from 'react-router-dom'
 import { Lock } from 'lucide-react'
 import { Seo } from '../components/Seo'
 import { Cat, HoldRing, STRETCHES, STRETCH_IDS } from '../components/coach'
+import { ThemeMenu } from '../components/ThemeToggle'
 import { APP_NAME } from '../constants'
 import { seo } from '../seo'
 
 const CTA =
-  'inline-flex h-14 items-center justify-center rounded-full border-2 border-navy bg-pink px-8 font-display text-xl font-bold text-navy shadow-[0_8px_20px_-8px_rgba(33,53,83,0.55)] outline-none transition-[background-color,transform] duration-150 hover:bg-[#ff96d3] active:translate-y-px focus-visible:ring-[3px] focus-visible:ring-navy/45 focus-visible:ring-offset-2'
+  'inline-flex h-14 items-center justify-center rounded-full border-2 border-navy bg-pink px-8 font-display text-xl font-bold text-navy shadow-[0_8px_20px_-8px_rgba(33,53,83,0.55)] outline-none transition-[background-color,transform] duration-150 hover:bg-pink-hover active:translate-y-px focus-visible:ring-[3px] focus-visible:ring-ink/45 focus-visible:ring-offset-2 focus-visible:ring-offset-background'
 
 /** The hero cat, mid "cat" stretch, with the joints the pose model tracks. */
 function StretchCat() {
@@ -71,7 +72,7 @@ function StretchCat() {
         <path d="M984 272 Q992 282 1000 272 Q1008 282 1016 272" fill="none" className="stroke-navy" strokeWidth={6} strokeLinecap="round" />
       </g>
       {/* Tracked joints */}
-      <g fill="none" className="stroke-navy" strokeWidth={4} strokeDasharray="2 12" strokeLinecap="round">
+      <g fill="none" className="stroke-ink" strokeWidth={4} strokeDasharray="2 12" strokeLinecap="round">
         <path d={`M${joints[0].join(' ')} L${joints[1].join(' ')} L${joints[2].join(' ')}`} />
         <path d={`M${joints[1].join(' ')} L${joints[3].join(' ')}`} />
         <path d={`M${joints[2].join(' ')} L${joints[4].join(' ')}`} />
@@ -95,20 +96,23 @@ export default function Landing() {
   return (
     <>
       <Seo {...seo} path="/" />
-      <div data-testid="static-landing" className="bg-background text-navy">
+      <div data-testid="static-landing" className="bg-background text-ink">
         {/* ── First viewport ─────────────────────────────────────────── */}
-        <section className="relative flex flex-col overflow-hidden bg-sky lg:min-h-[min(100svh,1000px)]">
+        <section className="relative flex flex-col overflow-hidden bg-sky-field lg:min-h-[min(100svh,1000px)]">
           <header className="mx-auto flex w-full max-w-7xl items-center justify-between px-4 py-5 sm:px-8">
             <span className="flex items-center gap-2 font-display text-xl font-bold">
               <Cat pose="tall" className="size-9" />
               {APP_NAME}
             </span>
-            <Link
-              to="/home"
-              className="rounded-full px-4 py-2 text-sm font-semibold underline decoration-navy/40 decoration-2 underline-offset-4 outline-none hover:decoration-navy focus-visible:ring-[3px] focus-visible:ring-navy/45"
-            >
-              Sign in
-            </Link>
+            <div className="flex items-center gap-2">
+              <ThemeMenu className="border-ink/20 bg-transparent text-ink hover:bg-background/40 hover:text-ink data-[popup-open]:bg-background/40 data-[popup-open]:text-ink" />
+              <Link
+                to="/home"
+                className="rounded-full px-4 py-2 text-sm font-semibold underline decoration-ink/40 decoration-2 underline-offset-4 outline-none hover:decoration-ink focus-visible:ring-[3px] focus-visible:ring-ink/45"
+              >
+                Sign in
+              </Link>
+            </div>
           </header>
 
           <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 pt-6 sm:px-8 sm:pt-10">
@@ -126,7 +130,7 @@ export default function Landing() {
               </Link>
               <a
                 href="#how"
-                className="text-base font-semibold underline decoration-navy/40 decoration-2 underline-offset-4 outline-none hover:decoration-navy focus-visible:ring-[3px] focus-visible:ring-navy/45"
+                className="text-base font-semibold underline decoration-ink/40 decoration-2 underline-offset-4 outline-none hover:decoration-ink focus-visible:ring-[3px] focus-visible:ring-ink/45"
               >
                 How it works
               </a>
@@ -143,7 +147,7 @@ export default function Landing() {
               <Lock className="size-4" aria-hidden />
               Your video never leaves this laptop.
             </p>
-            <div className="h-4 bg-navy" aria-hidden />
+            <div className="h-4 bg-ink dark:bg-input" aria-hidden />
           </div>
         </section>
 
@@ -159,8 +163,8 @@ export default function Landing() {
               </div>
             </div>
             <p className="relative h-10 w-56 text-center font-display text-xl font-bold" aria-hidden>
-              <span className="absolute inset-0 grid animate-show-slouch place-items-center rounded-full bg-gold">Little slouch</span>
-              <span className="absolute inset-0 grid animate-show-tall place-items-center rounded-full bg-teal">Sitting tall</span>
+              <span className="absolute inset-0 grid animate-show-slouch place-items-center rounded-full bg-gold text-navy">Little slouch</span>
+              <span className="absolute inset-0 grid animate-show-tall place-items-center rounded-full bg-teal text-navy">Sitting tall</span>
             </p>
           </div>
           <div className="flex flex-col gap-8">
@@ -168,7 +172,7 @@ export default function Landing() {
             <ol className="flex flex-col gap-6">
               {STEPS.map((step, i) => (
                 <li key={step.title} className="flex gap-4">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-full border-2 border-navy bg-butter font-display text-lg font-bold">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-full border-2 border-navy bg-butter font-display text-lg font-bold text-navy">
                     {i + 1}
                   </span>
                   <div>
@@ -182,7 +186,7 @@ export default function Landing() {
         </section>
 
         {/* ── Stretches that check your form ─────────────────────────── */}
-        <section className="bg-lilac">
+        <section className="bg-lilac-field">
           <div className="mx-auto flex w-full max-w-7xl flex-col gap-12 px-4 py-20 sm:px-8 lg:py-24">
             <div className="flex flex-col gap-10 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex max-w-xl flex-col gap-4">
@@ -192,9 +196,9 @@ export default function Landing() {
                   the clock picks up where it left off.
                 </p>
               </div>
-              <div className="flex items-center gap-4 self-center rounded-[2rem] border-2 border-navy bg-card p-5">
+              <div className="flex items-center gap-4 self-center rounded-[2rem] border-2 border-ink bg-card p-5">
                 <HoldRing progress={0.4} remainingMs={12_000} state="paused" className="w-40" />
-                <p className="max-w-[12rem] rounded-2xl bg-butter px-4 py-3 text-base font-semibold">
+                <p className="max-w-[12rem] rounded-2xl bg-butter px-4 py-3 text-base font-semibold text-navy">
                   Keep your shoulders down while you tilt.
                 </p>
               </div>
@@ -211,7 +215,7 @@ export default function Landing() {
         </section>
 
         {/* ── Privacy ────────────────────────────────────────────────── */}
-        <section className="bg-navy text-white">
+        <section className="bg-navy text-white dark:bg-background">
           <div className="mx-auto grid w-full max-w-7xl gap-12 px-4 py-20 sm:px-8 lg:grid-cols-[1.1fr_1fr] lg:items-center lg:py-24">
             <div className="flex flex-col gap-4">
               <h2 className="text-5xl leading-[0.95] font-extrabold text-butter sm:text-6xl">Your video never leaves this laptop.</h2>
@@ -223,7 +227,7 @@ export default function Landing() {
             </div>
             <div className="relative flex flex-col items-start sm:flex-row sm:items-end">
               <Cat pose="rest" className="relative z-10 -mb-7 ml-2 size-36 shrink-0 sm:mb-0 sm:-mr-10 sm:ml-0 sm:size-52" />
-              <figure className="relative w-full flex-1 rounded-[1.75rem] bg-white p-5 text-navy sm:pl-12">
+              <figure className="relative w-full flex-1 rounded-[1.75rem] bg-card p-5 text-ink sm:pl-12 dark:border-2 dark:border-border">
                 <figcaption className="font-display text-xl leading-tight font-bold">Everything we save from a scan</figcaption>
                 <dl className="mt-3 flex flex-col divide-y divide-border font-display text-lg">
                   {[
@@ -244,7 +248,7 @@ export default function Landing() {
         </section>
 
         {/* ── Close ──────────────────────────────────────────────────── */}
-        <section className="bg-sky">
+        <section className="bg-sky-field">
           <div className="mx-auto flex w-full max-w-7xl flex-col items-center gap-6 px-4 py-20 text-center sm:px-8">
             <Cat pose="chest_opener" className="size-40" />
             <h2 className="max-w-2xl text-5xl leading-[0.95] font-extrabold sm:text-6xl">Your neck will thank you.</h2>
@@ -253,7 +257,7 @@ export default function Landing() {
               Start your posture scan
             </Link>
           </div>
-          <footer className="border-t-2 border-navy/10 px-4 py-6 text-center text-sm">
+          <footer className="border-t-2 border-ink/10 px-4 py-6 text-center text-sm">
             {APP_NAME}: a free posture coach for people who sit at a desk all day.
           </footer>
         </section>

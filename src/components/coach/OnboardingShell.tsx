@@ -61,7 +61,7 @@ export function StepProgress({ steps }: { steps: OnboardingStep[] }) {
               {step.status === 'done' && <span className="sr-only"> (done)</span>}
             </span>
             {i < steps.length - 1 && (
-              <span aria-hidden className={cn('h-0.5 min-w-3 flex-1 rounded-full', step.status === 'done' ? 'bg-navy' : 'bg-border')} />
+              <span aria-hidden className={cn('h-0.5 min-w-3 flex-1 rounded-full', step.status === 'done' ? 'bg-ink' : 'bg-border')} />
             )}
           </li>
         ))}
