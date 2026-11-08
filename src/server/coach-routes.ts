@@ -2,8 +2,9 @@
  * /api/coach/*: the personalized plan, session intro and summary (Gemini),
  * and text-to-speech (ElevenLabs).
  *
- * Every route spends our own API keys, so every route requires a signed-in
- * user (CLAUDE.md rule 7). Bodies are size-capped and zod-validated. When a
+ * Every route spends our own API keys, so every route requires a signed-in,
+ * non-anonymous user (CLAUDE.md rule 7). Bodies are size-capped and
+ * zod-validated. When a
  * key is missing or a call fails, /plan, /intro and /summary fall back to
  * built-in text (and say so); /tts answers 503 so the client uses the
  * browser voice.
@@ -12,6 +13,7 @@
 import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { z } from 'zod'
+import { isAnonymousUserId } from 'deepspace/worker'
 import type { VerifyResult } from 'deepspace/worker'
 import type { AppContext, Env } from '../../worker.js'
 import {
@@ -34,7 +36,7 @@ import {
   type PlanResponse,
   type TextResponse,
 } from './coach-schemas.js'
-import { textToSpeech } from './elevenlabs.js'
+import { ElevenLabsError, synthesizeSpeech } from './elevenlabs.js'
 import { fallbackIntro, fallbackPlan, fallbackSummary, toPlanStretch } from './fallbacks.js'
 import { callGemini } from './gemini.js'
 import { buildIntroPrompt, buildPlanPrompt, buildSummaryPrompt, type Prompt } from './prompts.js'
@@ -126,10 +128,15 @@ async function generateText(
 export function registerCoachRoutes(app: Hono<AppContext>, resolveAuth: ResolveAuth): void {
   const coach = new Hono<AppContext>()
 
-  // Sign-in gate for every coach route, before any body is read.
+  // Sign-in gate for every coach route, before any body is read. Anonymous
+  // sessions don't count: they'd let anyone spend our keys.
   coach.use('*', async (c, next) => {
     const auth = await resolveAuth(c.req.raw, c.env)
-    if (!auth) return c.json({ error: 'unauthorized' } satisfies CoachErrorBody, 401)
+    if (!auth || isAnonymousUserId(auth.userId)) {
+      return c.json({ error: 'unauthorized' } satisfies CoachErrorBody, 401)
+    }
+    // Attribution: these calls cost money, and the platform's request log carries no user.
+    console.info(`[coach] ${c.req.method} ${c.req.path} caller=${auth.userId}`)
     await next()
   })
 
@@ -191,14 +198,19 @@ export function registerCoachRoutes(app: Hono<AppContext>, resolveAuth: ResolveA
     // 503 = not configured: the client falls back to the browser voice.
     if (!key || !voiceId) return c.json({ error: 'tts_unavailable' } satisfies CoachErrorBody, 503)
 
-    const result = await textToSpeech(key, voiceId, body.data.text)
-    if (!result.ok) {
-      warn('tts', result.error)
+    try {
+      const audio = await synthesizeSpeech({ apiKey: key, voiceId, text: body.data.text })
+      return new Response(audio, {
+        headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'private, no-store' },
+      })
+    } catch (err) {
+      // ElevenLabs error messages never echo the key. The client falls back to the browser voice.
+      warn('tts', err instanceof Error ? err.message : String(err))
+      if (err instanceof ElevenLabsError && err.status === 429) {
+        return c.json({ error: 'tts_rate_limited' } satisfies CoachErrorBody, 429)
+      }
       return c.json({ error: 'tts_failed' } satisfies CoachErrorBody, 502)
     }
-    return new Response(result.audio, {
-      headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store' },
-    })
   })
 
   app.route('/api/coach', coach)

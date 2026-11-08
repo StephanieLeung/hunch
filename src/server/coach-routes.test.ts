@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AppContext, Env } from '../../worker'
 import type { PlanResponse, TextResponse } from './coach-schemas'
 import { registerCoachRoutes } from './coach-routes'
-import { ELEVENLABS_MODEL } from './elevenlabs'
+import { ELEVENLABS_MODEL_ID } from './elevenlabs'
 import { GEMINI_MODEL } from './gemini'
 import { STRETCH_IDS } from './stretch-library'
 import { GEMINI_PLAN, PLAN_REQUEST, SUMMARY_REQUEST } from './test-fixtures'
@@ -54,6 +54,7 @@ beforeEach(() => {
   fetchMock.mockReset()
   vi.stubGlobal('fetch', fetchMock)
   vi.spyOn(console, 'warn').mockImplementation(() => {})
+  vi.spyOn(console, 'info').mockImplementation(() => {})
 })
 
 afterEach(() => {
@@ -67,6 +68,13 @@ describe('auth', () => {
     const res = await post(path, {}, env({ GEMINI_API_KEY: GEMINI_KEY, ELEVENLABS_API_KEY: ELEVEN_KEY, ELEVENLABS_VOICE_ID: VOICE_ID }))
     expect(res.status).toBe(401)
     expect(await res.json()).toEqual({ error: 'unauthorized' })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it.each(['plan', 'tts'])('/%s returns 401 for an anonymous session', async (path) => {
+    resolveAuth.mockResolvedValue({ userId: 'anon-123', claims: {} } as unknown as VerifyResult)
+    const res = await post(path, { text: 'Hello' }, env({ GEMINI_API_KEY: GEMINI_KEY, ELEVENLABS_API_KEY: ELEVEN_KEY, ELEVENLABS_VOICE_ID: VOICE_ID }))
+    expect(res.status).toBe(401)
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
@@ -232,7 +240,7 @@ describe('POST /api/coach/tts', () => {
     const [url, init] = fetchMock.mock.calls[0]
     expect(String(url)).toContain(`/v1/text-to-speech/${VOICE_ID}`)
     expect(new Headers(init?.headers).get('xi-api-key')).toBe(ELEVEN_KEY)
-    expect(JSON.parse(String(init?.body))).toEqual({ text: 'Nice work today.', model_id: ELEVENLABS_MODEL })
+    expect(JSON.parse(String(init?.body))).toEqual({ text: 'Nice work today.', model_id: ELEVENLABS_MODEL_ID })
   })
 
   it('rejects text over the cap', async () => {
@@ -246,5 +254,18 @@ describe('POST /api/coach/tts', () => {
     const res = await post('tts', { text: 'Hello' }, ttsEnv)
     expect(res.status).toBe(502)
     expect(await res.json()).toEqual({ error: 'tts_failed' })
+  })
+
+  it('passes an ElevenLabs rate limit through as 429', async () => {
+    fetchMock.mockResolvedValue(new Response('{"detail":"too many requests"}', { status: 429 }))
+    const res = await post('tts', { text: 'Hello' }, ttsEnv)
+    expect(res.status).toBe(429)
+    expect(await res.json()).toEqual({ error: 'tts_rate_limited' })
+  })
+
+  it('returns 502 when the network fails', async () => {
+    fetchMock.mockRejectedValue(new TypeError('network down'))
+    const res = await post('tts', { text: 'Hello' }, ttsEnv)
+    expect(res.status).toBe(502)
   })
 })

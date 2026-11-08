@@ -9,7 +9,7 @@
  */
 
 import { VISION, type SlouchMetricKey } from './config'
-import type { PostureMetrics } from './metrics'
+import { mapMetrics, type PostureMetrics } from './metrics'
 import { deviations, SLOUCH_METRICS, slouchReasons, type Baseline } from './slouch'
 
 export function median(xs: readonly number[]): number {
@@ -25,13 +25,7 @@ export function baselineFromSamples(
   minSamples: number = VISION.calibration.minSamples,
 ): Baseline | null {
   if (samples.length < minSamples) return null
-  return {
-    neckRatio: median(samples.map((s) => s.neckRatio)),
-    headSizeRatio: median(samples.map((s) => s.headSizeRatio)),
-    shoulderTilt: median(samples.map((s) => s.shoulderTilt)),
-    headTilt: median(samples.map((s) => s.headTilt)),
-    shoulderWidth: median(samples.map((s) => s.shoulderWidth)),
-  }
+  return mapMetrics((k) => median(samples.map((s) => s[k])))
 }
 
 export interface MetricDrift {

@@ -11,6 +11,7 @@
 
 import { z } from 'zod'
 import type { DriftSummary } from '../vision/calibration'
+import { TTS_MAX_CHARS } from './elevenlabs'
 import {
   DISCOMFORT_AREAS,
   DiscomfortAreaSchema,
@@ -27,8 +28,8 @@ export const INTRO_BODY_MAX = 2 * 1024
 export const SUMMARY_BODY_MAX = 4 * 1024
 export const TTS_BODY_MAX = 8 * 1024
 
-/** Hard cap on text sent to ElevenLabs (billed per character). */
-export const TTS_MAX_CHARS = 600
+/** Hard cap on text sent to ElevenLabs (billed per character). Defined next to the TTS call. */
+export { TTS_MAX_CHARS }
 /** Gemini's intro/summary must fit in one TTS call, so these stay ≤ TTS_MAX_CHARS. */
 export const INTRO_MAX_CHARS = 400
 export const SUMMARY_MAX_CHARS = 600
@@ -64,6 +65,9 @@ export const DriftSummarySchema = z.object({
     headSizeRatio: MetricDriftSchema,
     shoulderTilt: MetricDriftSchema,
     headTilt: MetricDriftSchema,
+    shoulderY: MetricDriftSchema,
+    shoulderWidth: MetricDriftSchema,
+    shoulderShrug: MetricDriftSchema,
   }),
 }) satisfies z.ZodType<DriftSummary>
 

@@ -120,9 +120,9 @@ export interface Env extends DOBindings<typeof __DO_MANIFEST__> {
    */
   ALLOW_DEBUG_ROUTES?: string
   /**
-   * Our own provider keys (DeepSpace secrets store), used only by
-   * src/server/coach-routes.ts. Optional: without them the coach routes fall
-   * back (built-in plan/text, or 503 for TTS) instead of failing.
+   * Our own provider keys for /api/coach/* (src/server/coach-routes.ts). Set
+   * via `npx deepspace secrets set`. Optional: without them the coach routes
+   * fall back (built-in plan/text, or 503 for TTS) instead of failing.
    */
   GEMINI_API_KEY?: string
   ELEVENLABS_API_KEY?: string
@@ -146,14 +146,13 @@ app.use('*', async (c, next) => {
 registerAuthAndIntegrationRoutes(app)
 registerRealtimeRoutes(app)
 registerActionRoutes(app, resolveAuth)
+registerCoachRoutes(app, resolveAuth)
 // Every scaffold exposes selected tools through HTTP, MCP and browser tools.
 // Only copilot owns the collections needed for the in-app chat UI.
 registerAgent(app, {
   tools: buildTools,
   inApp: schemas.some((schema) => schema.name === AI_CHATS_SCHEMA.name),
 })
-// Posture coach: Gemini + ElevenLabs with our own keys, sign-in required.
-registerCoachRoutes(app, resolveAuth)
 registerPlatformProxyRoutes(app)
 registerStaticRoutes(app)
 

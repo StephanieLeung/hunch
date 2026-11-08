@@ -1,35 +1,57 @@
 /**
- * ElevenLabs text-to-speech via plain fetch with our own key.
- * Used for dynamic lines only (intro, summary); static lines are pre-generated.
+ * ElevenLabs text-to-speech over plain fetch. No SDK, no imports, so the same
+ * file runs in the worker (/api/coach/tts) and in Node
+ * (scripts/generate-voice-lines.ts).
+ *
+ * The API key is always passed in by the caller (worker `env` or the script's
+ * environment); it never appears in client code.
  */
 
-/** Model ID in one place. Check `GET /v1/models` for anything newer. */
-export const ELEVENLABS_MODEL = 'eleven_flash_v2_5'
+/** Model for every line. Check `GET /v1/models` for anything newer and change it here only. */
+export const ELEVENLABS_MODEL_ID = 'eleven_flash_v2_5'
 export const ELEVENLABS_OUTPUT_FORMAT = 'mp3_44100_128'
-const ELEVENLABS_TIMEOUT_MS = 20_000
 
-export function elevenLabsUrl(voiceId: string): string {
-  return `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=${ELEVENLABS_OUTPUT_FORMAT}`
+/** Longest text /api/coach/tts accepts; the intro and summary are 1–3 sentences. */
+export const TTS_MAX_CHARS = 600
+
+const API_BASE = 'https://api.elevenlabs.io/v1'
+const TIMEOUT_MS = 20_000
+
+export class ElevenLabsError extends Error {
+  readonly status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.name = 'ElevenLabsError'
+    this.status = status
+  }
 }
 
-export type TtsResult = { ok: true; audio: ReadableStream | null } | { ok: false; error: string }
+export interface SynthesizeOptions {
+  apiKey: string
+  voiceId: string
+  text: string
+  modelId?: string
+}
 
-/** Never throws. Errors are short and safe to log (no key, no headers). */
-export async function textToSpeech(apiKey: string, voiceId: string, text: string): Promise<TtsResult> {
-  let res: Response
-  try {
-    res = await fetch(elevenLabsUrl(voiceId), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'audio/mpeg', 'xi-api-key': apiKey },
-      body: JSON.stringify({ text, model_id: ELEVENLABS_MODEL }),
-      signal: AbortSignal.timeout(ELEVENLABS_TIMEOUT_MS),
-    })
-  } catch (err) {
-    return { ok: false, error: `fetch failed (${err instanceof Error ? err.name : 'unknown'})` }
-  }
+/** Returns the mp3 bytes. Throws ElevenLabsError on a non-2xx response. */
+export async function synthesizeSpeech({
+  apiKey,
+  voiceId,
+  text,
+  modelId = ELEVENLABS_MODEL_ID,
+}: SynthesizeOptions): Promise<ArrayBuffer> {
+  const url = `${API_BASE}/text-to-speech/${encodeURIComponent(voiceId)}?output_format=${ELEVENLABS_OUTPUT_FORMAT}`
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'xi-api-key': apiKey, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
+    body: JSON.stringify({ text, model_id: modelId }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  })
   if (!res.ok) {
-    const detail = await res.text().catch(() => '')
-    return { ok: false, error: `HTTP ${res.status}: ${detail.slice(0, 200)}` }
+    // ElevenLabs error bodies describe the problem (quota, bad voice ID) and never echo the key.
+    const detail = (await res.text().catch(() => '')).slice(0, 300)
+    throw new ElevenLabsError(res.status, `ElevenLabs TTS failed (${res.status}): ${detail}`)
   }
-  return { ok: true, audio: res.body }
+  return res.arrayBuffer()
 }

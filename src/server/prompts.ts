@@ -33,6 +33,9 @@ const FRONT_METRICS: Record<keyof DriftSummary['metrics'], { what: string; forma
   headSizeRatio: { what: 'Head looked closer to the screen', format: pct },
   shoulderTilt: { what: 'Shoulders tilted off level', format: deg },
   headTilt: { what: 'Head tilted to one side', format: deg },
+  shoulderY: { what: 'Shoulders sank lower (slumping into the chair or hunching over the keyboard)', format: pct },
+  shoulderWidth: { what: 'Leaned back, away from the screen (shoulders looked narrower)', format: pct },
+  shoulderShrug: { what: 'Shoulders crept up toward the ears (tension)', format: pct },
 }
 
 function describeFront(front: DriftSummary | undefined): string[] {

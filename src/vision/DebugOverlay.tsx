@@ -6,8 +6,8 @@
  */
 
 import { VISION, type SlouchMetricKey } from './config'
-import { isVisible, LM, METRIC_KEYS, type Landmark, type PostureMetrics } from './metrics'
-import { deviations, type Baseline } from './slouch'
+import { isMetricKey, isVisible, LM, type Landmark, type PostureMetrics } from './metrics'
+import { DEGREE_METRICS, deviations, SLOUCH_METRICS, type Baseline } from './slouch'
 
 const CONNECTIONS: [number, number][] = [
   [LM.leftEar, LM.leftEye],
@@ -77,7 +77,7 @@ const fmt = (n: number | undefined, digits = 3) =>
   n === undefined || Number.isNaN(n) ? '—' : n.toFixed(digits)
 
 function deviationLabel(k: SlouchMetricKey, d: number) {
-  return k === 'neckRatio' || k === 'headSizeRatio' ? `${(d * 100).toFixed(1)}%` : `${d.toFixed(1)}°`
+  return DEGREE_METRICS.includes(k) ? `${d.toFixed(1)}°` : `${(d * 100).toFixed(1)}%`
 }
 
 export interface MetricReadoutProps {
@@ -102,32 +102,26 @@ export function MetricReadout({ raw, smoothed, baseline, reasons = [] }: MetricR
         </tr>
       </thead>
       <tbody>
-        {METRIC_KEYS.map((k) => {
+        {SLOUCH_METRICS.map((k) => {
           const cfg = VISION.slouch.metrics[k]
           const cls = reasons.includes(k)
             ? 'text-red-500'
             : cfg.enabled
               ? ''
               : 'text-muted-foreground line-through'
+          // Derived metrics (shoulderShrug) have no raw value of their own; only a deviation.
+          const field = isMetricKey(k) ? k : null
           return (
             <tr key={k} className={cls}>
               <td>{k}</td>
-              <td className="text-right">{fmt(raw?.[k])}</td>
-              <td className="text-right">{fmt(smoothed?.[k])}</td>
-              <td className="text-right">{fmt(baseline?.[k])}</td>
+              <td className="text-right">{field ? fmt(raw?.[field]) : ''}</td>
+              <td className="text-right">{field ? fmt(smoothed?.[field]) : ''}</td>
+              <td className="text-right">{field ? fmt(baseline?.[field]) : ''}</td>
               <td className="text-right">{dev ? deviationLabel(k, dev[k]) : '—'}</td>
               <td className="text-right">{deviationLabel(k, cfg.threshold)}</td>
             </tr>
           )
         })}
-        <tr className="text-muted-foreground">
-          <td>shoulderWidth</td>
-          <td className="text-right">{fmt(raw?.shoulderWidth)}</td>
-          <td className="text-right">{fmt(smoothed?.shoulderWidth)}</td>
-          <td className="text-right">{fmt(baseline?.shoulderWidth)}</td>
-          <td />
-          <td />
-        </tr>
       </tbody>
     </table>
   )

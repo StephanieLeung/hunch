@@ -15,6 +15,8 @@ describe('buildPlanPrompt', () => {
     expect(user).toContain('Neck looked shorter')
     expect(user).toContain('15% on average, 30% at worst, past the slouch threshold 40% of the time')
     expect(user).toContain('2.4° on average')
+    expect(user).toContain('Shoulders sank lower (slumping into the chair or hunching over the keyboard): 4% on average')
+    expect(user).toContain('Shoulders crept up toward the ears (tension): 2% on average')
   })
 
   it('shows a better-than-baseline average as zero, not negative', () => {

@@ -87,7 +87,7 @@ src/
     prompts.ts           # all Gemini prompts in one place
     fallbacks.ts         # built-in plan/intro/summary when Gemini is missing or fails
     gemini.ts            # Gemini fetch + GEMINI_MODEL
-    elevenlabs.ts        # ElevenLabs TTS fetch + ELEVENLABS_MODEL
+    elevenlabs.ts        # ElevenLabs TTS fetch + model ID (also used by scripts/generate-voice-lines.ts)
     stretch-library.ts   # stretch IDs + names shared with the client
 scripts/generate-voice-lines.ts
 public/audio/<id>.mp3    # committed
