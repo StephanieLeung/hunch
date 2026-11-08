@@ -2,8 +2,9 @@
  * The /api/coach/* contract: request bodies (zod), Gemini output validation,
  * the JSON schemas we hand Gemini, and the response types the client uses.
  *
- * Pure: zod plus type-only imports, so the client can `import type` from here
- * without pulling server code into the bundle.
+ * Imports zod and two small server modules (stretch-library, the TTS cap from
+ * elevenlabs). The client only ever uses `import type` from here, so none of
+ * it reaches the bundle.
  *
  * Only numbers and enums come in. No free text reaches a prompt, and nothing
  * here ever carries an image (CLAUDE.md rule 1).
@@ -12,13 +13,7 @@
 import { z } from 'zod'
 import type { DriftSummary } from '../vision/calibration'
 import { TTS_MAX_CHARS } from './elevenlabs'
-import {
-  DISCOMFORT_AREAS,
-  DiscomfortAreaSchema,
-  HOLD_SECONDS,
-  STRETCH_IDS,
-  StretchIdSchema,
-} from './stretch-library'
+import { DISCOMFORT_AREAS, HOLD_SECONDS, STRETCH_IDS } from './stretch-library'
 
 // ---- Caps -------------------------------------------------------------------
 
@@ -43,7 +38,10 @@ function unique(xs: readonly unknown[]): boolean {
   return new Set(xs).size === xs.length
 }
 
-/** 0–1, with float slack: summarizeDrift adds 1/n n times, which can land a hair over 1. */
+export const StretchIdSchema = z.enum(STRETCH_IDS)
+export const DiscomfortAreaSchema = z.enum(DISCOMFORT_AREAS)
+
+/** 0–1, with a little float slack for fractions a client builds up by summing. */
 const fraction = z.number().min(0).max(1 + 1e-6)
 /** A metric deviation: a fraction for ratios, degrees for tilts. Bounded so junk can't reach a prompt. */
 const deviation = z.number().min(-1000).max(1000)
@@ -133,13 +131,11 @@ export const TtsRequestSchema = z.object({
   text: z.string().trim().min(1).max(TTS_MAX_CHARS),
 })
 
-export type DriftSummaryInput = z.infer<typeof DriftSummarySchema>
 export type SideChange = z.infer<typeof SideChangeSchema>
 export type PlanRequest = z.infer<typeof PlanRequestSchema>
 export type IntroRequest = z.infer<typeof IntroRequestSchema>
 export type StretchResult = z.infer<typeof StretchResultSchema>
 export type SummaryRequest = z.infer<typeof SummaryRequestSchema>
-export type TtsRequest = z.infer<typeof TtsRequestSchema>
 
 // ---- Plan -------------------------------------------------------------------
 

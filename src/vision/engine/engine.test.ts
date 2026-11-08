@@ -62,6 +62,19 @@ describe('engine frames', () => {
     engine.stop()
     expect(statuses).toEqual(['starting', 'running', 'idle'])
   })
+
+  it('stays idle if stopped while still starting (page left during model load)', async () => {
+    const source = createManualSource()
+    let finishStart!: () => void
+    const slowStart = source.start
+    source.start = () => new Promise((resolve) => (finishStart = () => void slowStart().then(resolve)))
+    const engine = createVisionEngine({ source })
+    const starting = engine.start()
+    engine.stop()
+    finishStart()
+    await starting
+    expect(engine.status).toBe('idle')
+  })
 })
 
 describe('calibration', () => {
@@ -87,7 +100,7 @@ describe('calibration', () => {
     const { source, engine } = await setup()
     const cal = engine.calibrate({ timing })
     feed(source, null, 0, 1_000)
-    await expect(cal.result).resolves.toEqual({ status: 'failed', samples: 0 })
+    await expect(cal.result).resolves.toEqual({ status: 'failed', phase: 'upright', samples: 0 })
   })
 })
 

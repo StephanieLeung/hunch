@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, MessageCircle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Cat, type CatPose } from './Cat'
 import { HoldRing, type HoldState } from './HoldRing'
-import { sideLabel, STRETCH_COPY } from './stretches'
+import { sideLabel, STRETCHES } from './stretches'
 import type { Side, StretchId } from './types'
 
 export interface GuidedSessionProps {
@@ -62,7 +62,7 @@ export function GuidedSession({
   media,
   actions,
 }: GuidedSessionProps) {
-  const copy = STRETCH_COPY[stretchId]
+  const copy = STRETCHES[stretchId]
   const demoPose: CatPose = reps ? (reps.phase === 'up' ? 'shrug_up' : 'tall') : stretchId
   const SideArrow = side === 'right' ? ArrowRight : ArrowLeft
 
@@ -142,7 +142,7 @@ export function GuidedSession({
             <p className="text-sm text-muted-foreground">
               Up next
               <span className="block font-display text-lg leading-tight font-bold text-foreground">
-                {STRETCH_COPY[upNext.stretchId].name}
+                {STRETCHES[upNext.stretchId].name}
                 {upNext.side && `, ${sideLabel(upNext.side).toLowerCase()}`}
               </span>
             </p>

@@ -14,7 +14,7 @@ The people the product serves are those with desk jobs who get back and neck pai
 
 ## Product Purpose
 
-A free posture coach that runs in Chrome. The loop is **notice the problem → fix it → keep the habit**:
+Hunch is a free posture coach that runs in Chrome. The loop is **notice the problem → fix it → keep the habit**:
 
 1. **Posture scan (onboarding).** A front-view capture (5s sitting upright, then about 30s sitting naturally) and an optional side-view capture (forward head posture, measured as the craniovertebral angle). The user also picks where they feel discomfort. Gemini turns this into a plan of 4 to 5 stretches, each with a one-line reason.
 2. **Work mode.** An always-on-top floating widget (Document Picture-in-Picture) watches posture. It nudges gently after sustained slouching and reminds the user to take a stretch break.
@@ -43,7 +43,7 @@ Success: in the demo, a judge sees their own posture measured, gets a plan that 
 - Stretches come from a fixed library: `neck_tilt`, `side_reach`, `chest_opener`, `cross_body`, `shoulder_shrug`.
 - Absolute side-view angles are rough figures and are never presented as a diagnosis. The product is not a medical device.
 - Timers shrink in `?demo=1`. `?debug=1` shows the skeleton and metrics.
-- **Open decision:** the product name. "Posture Coach" is a working name.
+- **Name:** Hunch.
 
 ## Brand Commitments
 

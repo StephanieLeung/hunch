@@ -5,7 +5,7 @@
  */
 
 export * from './types'
-export { STRETCH_COPY, DISCOMFORT_LABELS, sidesLabel, sideLabel } from './stretches'
+export { STRETCHES, DISCOMFORT_LABELS, sidesLabel, sideLabel } from './stretches'
 export { formatClock, formatSeconds, formatPercent, formatMinutes } from './format'
 export { Cat, type CatPose, type CatProps } from './Cat'
 export { MockFeed } from './MockFeed'
@@ -13,7 +13,6 @@ export {
   OnboardingShell,
   StepProgress,
   onboardingSteps,
-  ONBOARDING_LABELS,
   type OnboardingStep,
   type OnboardingShellProps,
 } from './OnboardingShell'

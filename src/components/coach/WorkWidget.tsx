@@ -35,7 +35,7 @@ export function WorkWidget({ status, nextBreakMs, onPauseToggle, onStop, classNa
   return (
     <section
       data-theme="sky"
-      aria-label="Posture Coach work mode"
+      aria-label="Hunch work mode"
       className={cn(
         'flex h-[180px] w-[320px] flex-col overflow-hidden font-sans text-navy transition-colors duration-500',
         status === 'slouching' ? 'bg-posture-nudge' : status === 'good' ? 'bg-sky' : 'bg-muted',

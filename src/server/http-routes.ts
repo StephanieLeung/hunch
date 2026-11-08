@@ -12,6 +12,7 @@ import {
   apiWorkerFetch,
   authWorkerFetch,
   BROWSER_PROXY_ROUTES,
+  isAnonymousUserId,
   isPlatformReservedPath,
   platformWorkerFetch,
   resolveAppRole,
@@ -235,9 +236,11 @@ export function registerAuthAndIntegrationRoutes(app: Hono<AppContext>): void {
 
     // Sign-in is required unless the app opts this integration into anonymous
     // use; developer billing would otherwise let any visitor spend the owner's
-    // credits. User billing always needs a caller to bill.
+    // credits. User billing always needs a caller to bill. An anonymous
+    // session carries a JWT too, so it counts as signed out here.
     const auth = await resolveAuth(c.req.raw, c.env)
-    if (!auth && (billingMode === 'user' || !config?.anonymous)) {
+    const signedIn = auth !== null && !isAnonymousUserId(auth.userId)
+    if (!signedIn && (billingMode === 'user' || !config?.anonymous)) {
       return c.json({ error: 'Sign in required for this integration' }, 401)
     }
 

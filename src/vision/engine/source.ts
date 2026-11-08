@@ -60,6 +60,8 @@ export function createCameraSource(): FrameSource {
   let maxFps: number = VISION.maxFps
   let starting: Promise<FrameSourceInfo> | null = null
   let info: FrameSourceInfo = { delegate: null }
+  /** Bumped by stop(), so a start() still in flight knows it was cancelled. */
+  let generation = 0
 
   const getVideo = () => (video ??= createVideoElement())
 
@@ -76,9 +78,16 @@ export function createCameraSource(): FrameSource {
     start() {
       if (stream) return Promise.resolve(info)
       starting ??= (async () => {
+        const gen = generation
         const camera = startCamera(getVideo())
         try {
           const [loaded, s] = await Promise.all([loadPoseLandmarker(), camera])
+          // stop() was called while the model loaded (e.g. the page unmounted): turn the camera back off.
+          if (gen !== generation) {
+            stopCamera(s)
+            if (video) video.srcObject = null
+            return info
+          }
           stream = s
           landmarker = loaded.landmarker
           info = { delegate: loaded.delegate }
@@ -95,6 +104,7 @@ export function createCameraSource(): FrameSource {
       return starting
     },
     stop() {
+      generation++
       stopLoop?.()
       stopLoop = null
       stopCamera(stream)

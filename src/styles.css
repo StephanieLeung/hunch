@@ -6,10 +6,10 @@
 @source "../node_modules/deepspace/dist/**/*.js";
 
 /*
- * Theming — pure shadcn/ui CSS variables with [data-theme] selectors.
+ * Theming — shadcn-style CSS variables with [data-theme] selectors.
  *
- * The @theme block below holds the default theme (slate). All other themes
- * live in `themes.css` as `[data-theme="<id>"]` override blocks. Switching
+ * The @theme block below holds the default theme (sky, the app's only theme).
+ * Any other theme would live in `themes.css` as a `[data-theme="<id>"]` override block. Switching
  * themes = changing the data-theme attribute on <html> in index.html. No
  * JS, no FOUC.
  *
@@ -70,10 +70,9 @@
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
   /*
-   * Map the rounded-* utilities onto --radius so a theme (or you) can change
-   * the app's shape language in one place. At the default 0.5rem these equal
-   * Tailwind's stock values, so there is no visual change until a theme
-   * overrides --radius.
+   * Map the rounded-* utilities onto --radius so the app's shape language
+   * changes in one place. --radius is 1rem (rounder than Tailwind's stock
+   * values, per DESIGN.md).
    */
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -90,7 +89,8 @@
   --color-info-foreground: #ffffff;
 
   /*
-   * Shadows — slate (default). Each theme in themes.css tunes these.
+   * Shadows, tinted with the navy ink. Keep both tokens: the DeepSpace SDK's
+   * own components (scanned via @source above) use `shadow-card-hover`.
    *
    * Toned down 2026-05: previous values were 8px/12px offset with
    * 32px/40px blur which read as a heavy halo under every Card on
@@ -105,24 +105,12 @@
    * compiles these tokens into the utility-class definitions at build
    * time, and runtime [data-theme] overrides don't always cancel the
    * baked baseline cleanly — apps switching themes were getting the
-   * slate value carried forward on the compiled `shadow-card` class.
+   * default value carried forward on the compiled `shadow-card` class.
    * Sidestepping the token system in starter components is the
-   * deterministic fix. See docs/platform/theming-shadows.md.
+   * deterministic fix.
    */
   --shadow-card: 0 2px 6px -2px rgba(33, 53, 83, 0.14);
   --shadow-card-hover: 0 8px 20px -8px rgba(33, 53, 83, 0.24);
-
-  /* Shell tokens: the area behind a multi-panel layout, and the raised
-     surface a page renders into. Used by templates whose (app)/_layout is a
-     shell (e.g. copilot's sidebar | panel | chat); a single-column layout
-     simply doesn't reference them. In every theme keep the panel reading as
-     elevated: dark → panel lighter than shell; light → white panel on a
-     faintly darker shell. */
-  --color-shell: #e8f0f9;
-  --color-shell-panel: #ffffff;
-
-  /* Animations */
-  --animate-pulse-glow: pulse-glow 2s ease-in-out infinite;
 }
 
 /* Theme override blocks live in `themes.css` — imported above. */

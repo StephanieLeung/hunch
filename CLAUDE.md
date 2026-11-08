@@ -1,4 +1,4 @@
-# CLAUDE.md: Posture Coach (working name)
+# CLAUDE.md: Hunch
 
 @AGENTS.md
 
@@ -21,7 +21,7 @@ The loop: **notice the problem → fix it → keep the habit.**
 2. **Work mode.** A small always-on-top floating widget (Document Picture-in-Picture) watches posture while they work. It gives a gentle nudge after *sustained* slouching, and a stretch-break reminder every 45–60 min.
 3. **Guided stretch session.** An ElevenLabs voice coaches the user through their plan while an on-screen skeleton shows their form. **The hold timer only counts down while the user is in the correct position.** Voice corrections fire when their form is off.
 
-Pitch: "Back and neck pain from desk work affects almost everyone with an office job. This is a free posture coach that runs in your browser, and your video never leaves your machine."
+Pitch: "Back and neck pain from desk work affects almost everyone with an office job. Hunch is a free posture coach that runs in your browser, and your video never leaves your machine."
 
 ## Non-negotiable rules
 
@@ -57,9 +57,12 @@ DeepSpace is alpha and its APIs change between 0.x versions. **Don't write DeepS
 
 ## Where things go
 
+`(todo)` marks planned files that don't exist yet.
+
 ```
 src/
   config.ts              # app flags (see below)
+  constants.ts           # APP_NAME ("Hunch"): the display name lives here only
   vision/                # Stephanie
     engine/              # THE entry point for pages: import from '@/vision/engine'. createVisionEngine()
                          # (camera, pose, metrics) runs tasks: calibrate(), startWorkMode(), runStretch(),
@@ -68,23 +71,29 @@ src/
     config.ts            # every threshold, EMA alpha, duration. No magic numbers elsewhere
     pose.ts              # MediaPipe setup + detection loop
     metrics.ts           # landmarks → metrics (pure functions)
-    side.ts              # side-view metrics (cva, headPitch) + facing/near-side detection
+    side.ts              # (todo) side-view metrics (cva, headPitch) + facing/near-side detection
     smoothing.ts         # time-based EMA for metrics
     calibration.ts       # baseline + drift summary, and the reusable upright → natural capture (createCapture)
     slouch.ts            # slouch detector (sustained-duration rule, cooldown, hysteresis)
-    stretches/           # one file per stretch: isInPosition + corrections
+    frame-stats.ts       # detection-rate / gap stats for the PiP background test on /debug
+    stretches/           # (todo) one file per stretch: isInPosition + corrections
     events.ts            # VisionEvent type: the A↔B contract
     DebugOverlay.tsx
     test-helpers.ts      # synthetic landmark builders for unit tests
   voice/                 # Tyler
     voice-lines.json     # static lines with stable IDs
-    player.ts            # queue, no overlap, VOICE_MODE switching
+    player.ts            # (todo) queue, no overlap, VOICE_MODE switching
   workmode/              # PiP widget, timers, notifications
+    pip.ts               # Document Picture-in-Picture window helper
     vision-pip.ts        # popOutVision(engine): moves the engine's video into PiP (detection survives a hidden tab)
+  components/coach/      # presentational coach UI (no DeepSpace imports, so it renders in PiP and /ui).
+                         # Stretch data comes from server/stretch-library.ts, plan types from server/coach-schemas.ts
   pages/(app)/           # app pages (dynamic; providers mounted)
+  pages/(app)/home.tsx   # home hub: the user's next step in the loop
+  pages/(app)/ui.tsx     # UI preview: every coach component with mock data (devOnly in nav)
   pages/(app)/debug.tsx  # vision debug page: tune thresholds, record fixtures (devOnly in nav)
   pages/(app)/(protected)/  # pages that require sign-in
-  schemas/               # profile, plan, sessions collections
+  schemas/               # (todo) profile, plan, sessions collections
   lib/coach-api.ts       # typed client for /api/coach/* (sends the JWT as Bearer)
   server/
     coach-routes.ts      # /api/coach/* (plan, intro, summary, tts)
@@ -93,11 +102,16 @@ src/
     fallbacks.ts         # built-in plan/intro/summary when Gemini is missing or fails
     gemini.ts            # Gemini fetch + GEMINI_MODEL
     elevenlabs.ts        # ElevenLabs TTS fetch + model ID (also used by scripts/generate-voice-lines.ts)
-    stretch-library.ts   # stretch IDs + names shared with the client
+    stretch-library.ts   # the single source for stretch IDs, names, instructions, sides, reps. Plain data
+                         # with no imports (not even zod), so the client imports it freely
 scripts/generate-voice-lines.ts
 public/audio/<id>.mp3    # committed
+public/audio/manifest.json  # committed: hash of (text, voice, model) per line, so only changed lines regenerate
 public/mediapipe/        # self-hosted .task model + WASM (demo must survive bad Wi-Fi). WASM is copied from
                          # @mediapipe/tasks-vision, pinned to an exact version: re-copy it if you bump the package
+DESIGN.md                # design system (palette, type, components, the cat): read before any UI work
+PRODUCT.md               # users, purpose, brand voice
+docs/sponsor-notes.md    # writeup material for the sponsor prizes, logged as it happens
 ```
 
 Scaffold rules that bite:
@@ -238,7 +252,7 @@ All prompts live in `src/server/prompts.ts`.
 ## Voice
 
 - **Static lines** (stretch instructions, corrections, countdowns, nudges) live in `src/voice/voice-lines.json` with stable IDs.
-- `scripts/generate-voice-lines.ts` generates them once via ElevenLabs into `public/audio/<id>.mp3`. **Commit the audio.** Re-run only for lines that changed: skip IDs whose file already exists unless the text changed.
+- `npm run voice:generate` (`scripts/generate-voice-lines.ts`) generates them via ElevenLabs into `public/audio/<id>.mp3`. **Commit the audio and `public/audio/manifest.json`.** It only generates lines that are new or whose text, voice or model changed (the manifest stores a hash of all three), so re-running is free. `-- --dry-run` shows the character cost first; `-- --force` regenerates everything.
 - **Dynamic lines** (intro, summary) are generated per session by `/api/coach/tts`, then played client-side.
 - `src/voice/player.ts` queues lines, never overlaps them, and switches on `VOICE_MODE`. In `browser` mode it speaks the same text via `speechSynthesis`.
 
@@ -269,7 +283,7 @@ Collections (read `/guides/data-storage.md` and `/concepts/permissions.md` first
 
 | Hour | Goal |
 |---|---|
-| 0–1 | Stephanie: MediaPipe + debug overlay running. Tyler: app deployed to `<name>.app.space`, secrets set, one Gemini call working from a worker route. Both: confirm model IDs, agree on `VisionEvent`. |
+| 0–1 | Stephanie: MediaPipe + debug overlay running. Tyler: app deployed to `hunch.app.space`, secrets set, one Gemini call working from a worker route. Both: confirm model IDs, agree on `VisionEvent`. |
 | ~3 | PiP widget keeps detection running after 10 min with the main tab in the background. If not, decide on a fallback now (for example, keep the app in its own small window instead of PiP). |
 | ~8 | Calibration + slouch detection + work-mode nudges working end to end |
 | ~14 | Full loop: scan → plan → work mode → guided session with voice. Side-view scan in onboarding (cut it if it isn't solid by now) |
@@ -304,7 +318,8 @@ Run the demo from our own signed-in laptop with `public/mediapipe/` self-hosted 
 npx deepspace dev start    # local dev on :5173 (Vite + worker, regenerates .dev.vars)
 npm run validate           # tsc + vitest: run before every commit
 npm run lint
-npx deepspace deploy       # from a clean, up-to-date main only
+npm run voice:generate     # new/changed static voice lines → public/audio (add -- --dry-run to preview cost)
+npx deepspace deploy       # from a clean, up-to-date main only (claims hunch.app.space)
 ```
 
 ## Conventions for agents

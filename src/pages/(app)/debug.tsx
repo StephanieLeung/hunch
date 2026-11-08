@@ -245,7 +245,9 @@ export default function VisionDebugPage() {
     void cal.result.then((outcome) => {
       if (outcome.status === 'done') setDrift(outcome.drift)
       else if (outcome.status === 'failed')
-        setError(`Calibration failed: only ${outcome.samples} usable frames. Make sure ears and shoulders are visible.`)
+        setError(
+          `Calibration failed: only ${outcome.samples} usable frames while sitting ${outcome.phase}. Make sure ears and shoulders are visible.`,
+        )
     })
   }
 

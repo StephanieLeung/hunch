@@ -96,6 +96,8 @@ export function createVisionEngine({
   const slots: Record<Slot, (FrameTask & object) | null> = { calibration: null, workMode: null, stretch: null }
   let status: EngineStatus = 'idle'
   let error: Error | null = null
+  /** Bumped by start() and stop(), so a start() that finishes after stop() doesn't flip back to running. */
+  let startGeneration = 0
   let view: VisionView | null = null
   let viewOptions: ViewOptions = { skeleton: true, mirrored: true }
 
@@ -157,20 +159,25 @@ export function createVisionEngine({
 
   return {
     async start() {
+      const gen = ++startGeneration
       setStatus('starting')
       error = null
       try {
         const info = await source.start()
+        // stop() ran while starting: stay idle (the source already turned the camera off).
+        if (gen !== startGeneration) return info
         updateFps()
         setStatus('running')
         return info
       } catch (err) {
+        if (gen !== startGeneration) return { delegate: null }
         error = err instanceof Error ? err : new Error(String(err))
         setStatus('error')
         throw error
       }
     },
     stop() {
+      startGeneration++
       for (const slot of Object.keys(slots) as Slot[]) {
         slots[slot]?.cancel()
         slots[slot] = null

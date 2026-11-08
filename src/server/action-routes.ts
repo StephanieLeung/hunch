@@ -28,7 +28,7 @@
  */
 
 import type { Hono } from 'hono'
-import { apiWorkerFetch, normalizeApiError } from 'deepspace/worker'
+import { apiWorkerFetch, isAnonymousUserId, normalizeApiError } from 'deepspace/worker'
 import type { ActionResult, ActionTools, VerifyResult } from 'deepspace/worker'
 import { actions } from '../actions/index.js'
 import { integrations } from '../integrations.js'
@@ -39,7 +39,8 @@ type ResolveAuth = (req: Request, env: Env) => Promise<VerifyResult | null>
 export function registerActionRoutes(app: Hono<AppContext>, resolveAuth: ResolveAuth): void {
   app.post('/api/actions/:name', async (c) => {
     const auth = await resolveAuth(c.req.raw, c.env)
-    if (!auth) return c.json({ error: 'Unauthorized' }, 401)
+    // Actions can bill the owner, so an anonymous session counts as signed out.
+    if (!auth || isAnonymousUserId(auth.userId)) return c.json({ error: 'Unauthorized' }, 401)
     // `resolveAuth` may accept a cookie session, which carries no bearer token
     // — and `VerifyResult` exposes the claims, not the raw JWT. Actions need
     // the token itself (user-billed integrations forward it), so a call

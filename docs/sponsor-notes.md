@@ -1,0 +1,30 @@
+# Sponsor notes: Hunch
+
+Raw material for the sponsor writeups. Add to it as things happen: what each tool did, numbers, surprises, screenshots (drop images in `docs/img/`). Writing this at hour 23 from memory is painful.
+
+## Gemini API
+
+- **What it does:** three calls per user session, all server-side from the worker with our own key: the personalized **stretch plan**, the spoken **session intro** and the spoken **session summary** (`src/server/coach-routes.ts`).
+- **Model:** `gemini-3.8-flash` via `generateContent`, `thinkingLevel: low` (`src/server/gemini.ts`).
+- **Structured output keeps it honest:** `responseMimeType: application/json` + `responseJsonSchema`. The stretch IDs are an `enum` of our 5 detectable stretches and the plan is limited to 4–5 items, so Gemini can't invent a stretch the camera can't coach. The server still re-validates every response with zod.
+- **Numbers in, never video:** the prompt gets only the drift summary (how far the user's posture moved from their own upright baseline), the side-view angle change and the discomfort areas they ticked. No frames or images ever leave the browser.
+- **Never dead-ends a demo:** if the key is missing, the call fails or the output is invalid, the route returns a built-in plan/intro/summary and says why (`source: 'fallback'`, `fallbackReason`).
+- **Prompt guardrails:** no diagnoses or medical claims; honest that no stretch targets wrists (suggests desk setup instead).
+
+## ElevenLabs
+
+- **What it does:** the voice coach for all guidance, corrections and nudges.
+- **Model:** `eleven_flash_v2_5`, MP3 44.1 kHz (`src/server/elevenlabs.ts`).
+- **Static lines are pre-generated** (`npm run voice:generate`) into `public/audio/` and committed: nudges, countdowns, session cues. A manifest stores a hash of (text, voice, model) per line, so re-running only pays for lines that changed.
+- **Dynamic lines** (the Gemini-written intro and summary) go through `/api/coach/tts`: signed-in users only, capped at 600 characters, and the app falls back to the browser's free voice if TTS isn't configured.
+
+## DeepSpace
+
+- **Hosting + worker:** a Hono app on Cloudflare Workers via DeepSpace; our `/api/coach/*` routes sit next to the platform routes in `worker.ts`.
+- **Auth:** every paid route checks the DeepSpace JWT (`resolveAuth`) and rejects anonymous sessions, so nobody can burn our API keys from a found URL.
+- **Secrets:** Gemini and ElevenLabs keys live in the DeepSpace secrets store and only ever reach worker code.
+- **To log:** collections (profile, plan, sessions), first deploy to `hunch.app.space`.
+
+## Log
+
+- _Add dated entries here: what worked, what surprised us, numbers worth quoting._

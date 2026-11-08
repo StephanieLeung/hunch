@@ -5,6 +5,7 @@
 
 import {
   createFrontCalibration,
+  type CapturePhase,
   type CaptureState,
   type CaptureTiming,
   type DriftSummary,
@@ -17,8 +18,8 @@ import type { EngineFrame, FrameTask } from '../types'
 export type CalibrationOutcome =
   /** Both phases done. `drift` is the numbers-only summary for the Gemini plan. */
   | { status: 'done'; baseline: Baseline; drift: DriftSummary }
-  /** Too few usable upright frames (ears/shoulders not visible). Ask the user to adjust and retry. */
-  | { status: 'failed'; samples: number }
+  /** Too few usable frames in `phase` (ears/shoulders not visible). Ask the user to adjust and retry. */
+  | { status: 'failed'; phase: CapturePhase; samples: number }
   | { status: 'cancelled' }
 
 export interface CalibrationHandle {
@@ -59,9 +60,11 @@ export function createCalibrationTask({
     maxFps,
     process(frame: EngineFrame) {
       if (finished) return
-      for (const ev of capture.update(frame.metrics, frame.timestampMs)) {
+      // Smoothed, like the slouch detector: the thresholds were tuned on smoothed values.
+      // Frames without metrics still count as "no sample" so the clock keeps running.
+      for (const ev of capture.update(frame.metrics ? frame.smoothed : null, frame.timestampMs)) {
         if (ev.type === 'baseline') baselines.emit(ev.baseline)
-        else if (ev.type === 'failed') finish({ status: 'failed', samples: ev.samples })
+        else if (ev.type === 'failed') finish({ status: 'failed', phase: ev.phase, samples: ev.samples })
         else finish({ status: 'done', baseline: ev.baseline, drift: ev.summary })
       }
     },
