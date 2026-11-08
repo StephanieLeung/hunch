@@ -104,8 +104,10 @@ function WorkMode({ baseline }: { baseline: Baseline }) {
     setInline(!opened)
     if (!(await work.start())) {
       pip.close()
-      // engine.error, not vision.error: this closure's `vision` is from before the click.
-      setError(engine.error ? `Couldn't start the camera: ${engine.error.message}` : "We couldn't start the camera.")
+      // Without an engine error, work mode was stopped while starting (Stop, or the floating
+      // window closed): not a failure. engine.error, not vision.error: this closure's `vision`
+      // is from before the click.
+      if (engine.error) setError(`Couldn't start the camera: ${engine.error.message}`)
     }
   }
 

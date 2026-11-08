@@ -68,6 +68,8 @@ export function createCameraSource({ driver = 'video' }: CameraSourceOptions = {
   let stopLoop: (() => void) | null = null
   let maxFps: number = VISION.maxFps
   let starting: Promise<FrameSourceInfo> | null = null
+  /** The generation `starting` belongs to: after a stop(), a new start() must not reuse it. */
+  let startingGen = -1
   let info: FrameSourceInfo = { delegate: null }
   /** Bumped by stop(), so a start() still in flight knows it was cancelled. */
   let generation = 0
@@ -86,15 +88,19 @@ export function createCameraSource({ driver = 'video' }: CameraSourceOptions = {
   return {
     start() {
       if (stream) return Promise.resolve(info)
-      starting ??= (async () => {
-        const gen = generation
+      // Reuse a start in flight, unless stop() cancelled it: that one ends with the camera off.
+      if (starting && startingGen === generation) return starting
+      const gen = generation
+      startingGen = gen
+      const attempt: Promise<FrameSourceInfo> = (async () => {
         const camera = startCamera(getVideo())
         try {
           const [loaded, s] = await Promise.all([loadPoseLandmarker(), camera])
           // stop() was called while the model loaded (e.g. the page unmounted): turn the camera back off.
           if (gen !== generation) {
             stopCamera(s)
-            if (video) video.srcObject = null
+            // Only if a newer start() hasn't already put its own stream on the video.
+            if (video && video.srcObject === s) video.srcObject = null
             return info
           }
           stream = s
@@ -107,10 +113,12 @@ export function createCameraSource({ driver = 'video' }: CameraSourceOptions = {
           camera.then(stopCamera, () => {})
           throw err
         } finally {
-          starting = null
+          // Unless a newer start() has replaced this one.
+          if (startingGen === gen) starting = null
         }
       })()
-      return starting
+      starting = attempt
+      return attempt
     },
     stop() {
       generation++

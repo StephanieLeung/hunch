@@ -175,7 +175,9 @@ export function useWorkMode({ vision, baseline, voice, onBreakDue }: UseWorkMode
     breakFiredRef.current = false
     setBreakDue(false)
     if (!(await watch())) {
-      setPhase('idle')
+      // Unless stop() ran meanwhile (it already set 'stopped'). The cast undoes TS's
+      // narrowing from before the await.
+      if ((phaseRef.current as WorkPhase) === 'starting') setPhase('idle')
       return false
     }
     timerRef.current = createBreakTimer(WORK_MODE.breakEveryMs, Date.now())
@@ -198,7 +200,7 @@ export function useWorkMode({ vision, baseline, voice, onBreakDue }: UseWorkMode
     if (phaseRef.current !== 'paused') return false
     setPhase('starting')
     if (!(await watch())) {
-      setPhase('paused')
+      if ((phaseRef.current as WorkPhase) === 'starting') setPhase('paused')
       return false
     }
     timerRef.current?.resume(Date.now())
