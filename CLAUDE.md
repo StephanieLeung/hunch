@@ -28,7 +28,7 @@ Pitch: "Back and neck pain from desk work affects almost everyone with an office
 4. **Thresholds are relative to the user's calibrated baseline**, never absolute pixel values. Our two webcam setups differ, and so will the judges'.
 5. **Smooth everything.** Apply an exponential moving average to landmark-derived metrics, and require a condition to hold for a duration before acting (no flicker, no nagging).
 6. **Gemini picks from our stretch library.** It returns stretch IDs from a fixed list and never invents stretches we can't detect. Validate server-side.
-7. **Paid routes require sign-in.** Every route that calls Gemini or ElevenLabs checks `resolveAuth` and returns 401 without a user, or anyone who finds the URL can burn our keys. Disable the triggering button while a call is in flight.
+7. **Sign-in is optional, but paid routes are guarded.** Guests can use the whole loop, so `/api/coach/plan`, `/intro` and `/summary` also serve signed-out callers. A guest gets a best-effort per-IP limit (`src/server/guest-limit.ts`, `GUEST_LIMIT`), and over it the route returns the built-in fallback (`fallbackReason: 'rate_limited'`) without calling Gemini. `/api/coach/tts` (ElevenLabs, our scarcest quota) still checks `resolveAuth` and returns 401 without a real user; guests hear the browser voice for dynamic lines. Disable the triggering button while a call is in flight.
 
 ## Stack (already scaffolded)
 
@@ -94,24 +94,29 @@ src/
     camera-preference.ts # widget camera on/off, remembered per browser (localStorage); ?pipcam=1 forces on
   components/coach/      # presentational coach UI (no DeepSpace imports, so it renders in PiP and /ui).
                          # Stretch data comes from server/stretch-library.ts, plan types from server/coach-schemas.ts
-  pages/(app)/           # app pages (dynamic; providers mounted)
+  pages/(app)/           # app pages (dynamic; providers mounted). Sign-in is optional for all of the Hunch pages
   pages/(app)/home.tsx   # home hub: the user's next step in the loop
   pages/(app)/ui.tsx     # UI preview: every coach component with mock data (devOnly in nav)
   pages/(app)/debug.tsx  # vision debug page: tune thresholds, record fixtures (devOnly in nav)
-  pages/(app)/(protected)/  # pages that require sign-in
-  pages/(app)/(protected)/scan.tsx  # onboarding: upright baseline → discomfort → starter plan, saved to profile
+  pages/(app)/settings.tsx  # appearance, demo mode, account (sign-in for guests)
+  pages/(app)/(protected)/  # pages that require sign-in (only the scaffold's api-status now)
+  pages/(app)/scan.tsx   # onboarding: upright baseline → discomfort → starter plan, saved to profile
                          # (drift: null) + plan. Front only: no side scan
-  pages/(app)/(protected)/work.tsx  # work mode: PiP widget (camera hidden behind it, detection paced by the PiP
+  pages/(app)/work.tsx   # work mode: PiP widget (camera hidden behind it, detection paced by the PiP
                          # window's rAF), voice nudges, stretch break → /session with { workMode } in router state,
                          # and the personalized plan once usePersonalizePlan has rebuilt it
-  pages/(app)/(protected)/session.tsx  # guided session: Gemini intro, spoken while the camera captures today's rest
+  pages/(app)/session.tsx  # guided session: Gemini intro, spoken while the camera captures today's rest
                          # reference (every stretch measures from it, not the old scan baseline) → each plan step
                          # (runStretch, hold/reps UI, spoken instruction, corrections, 3-2-1) → Gemini recap → saved
   lib/session-steps.ts   # pure: plan → steps (one per side, ?demo=1 shortens), step results → summary numbers
   components/ScanFirst.tsx  # "scan first" screen for pages that need the profile/plan
+  components/GuestSaveNote.tsx  # guests only: "saved in this browser only, sign in to keep it on any device"
   schemas/               # profile, plan, sessions collections (owner-only.ts: each user sees only their own)
-  lib/coach-api.ts       # typed client for /api/coach/* (sends the JWT as Bearer)
-  lib/coach-data.ts      # React hooks for the user's own records: useProfile, usePlan, useSaveScan
+  lib/coach-api.ts       # typed client for /api/coach/* (sends the JWT as Bearer when signed in)
+  lib/coach-data.tsx     # CoachDataProvider + hooks for the user's own data (useProfile, usePlan, useSaveScan,
+                         # useSaveSession, useSessionCount, useDataMode): the account's collections when signed in,
+                         # guest-store when not; imports a guest's data into the account on sign-in
+  lib/guest-store.ts     # a guest's profile, plan and sessions in localStorage (no DeepSpace imports)
   lib/scan-insight.ts    # posture numbers → plan request side field + the one-line insight above the plan
   lib/use-personalize-plan.ts  # after WORK_MODE.personalizeAfterMs of work: work-mode drift → /api/coach/plan →
                          # saved plan + profile drift. Runs once per scan (until driftFrom is 'work'); survives
@@ -120,6 +125,7 @@ src/
                          # shown by components/coach/WorkReport.tsx on /work after stopping or personalizing
   server/
     coach-routes.ts      # /api/coach/* (plan, intro, summary, tts)
+    guest-limit.ts       # per-IP rate limit for guests on the Gemini routes (best-effort, in memory)
     coach-schemas.ts     # the /api/coach contract: zod request/response schemas, size caps
     prompts.ts           # all Gemini prompts in one place
     fallbacks.ts         # built-in plan/intro/summary when Gemini is missing or fails
@@ -306,7 +312,9 @@ How they're set up (`src/schemas/owner-only.ts`):
 - Members **and admins** get `'own'`. The app owner is admin, and `read: true` would show them everyone's rows. Signed-out viewers get nothing.
 - Nested data goes in `{ kind: 'json' }` columns. `put` merges top-level fields only, so a json column is replaced whole.
 - New collections and columns are created on start (restart `dev`, redeploy). Renaming or removing a column isn't migrated, so only add.
-- Read and write through `src/lib/coach-data.ts`, and only mount those hooks when signed in.
+- Read and write through the hooks in `src/lib/coach-data.tsx`. `CoachDataProvider` (mounted by the `(app)` layout) only queries the collections when signed in.
+
+Guests (signed out): DeepSpace gives signed-out visitors read-only access (role `viewer`, an `anon-*` id), so a guest's profile, plan and sessions live in `localStorage` instead (`src/lib/guest-store.ts`, key `hunch.guest.v1`: same shapes, numbers only). On sign-in they're imported into the account. The guest scan replaces the account's only if it's newer, a fallback plan gets one more Gemini try, and the local copy is cleared once the import succeeds. After an in-page sign-in, pages keep the guest data until the import is done, so an open work mode or session never remounts.
 
 ## Ownership
 

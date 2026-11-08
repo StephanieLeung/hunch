@@ -1,7 +1,8 @@
 /**
  * Posture scan (onboarding): upright baseline → discomfort → starter plan,
- * saved to the user's profile and plan collections. Signed-in only: the plan
- * route costs money (CLAUDE.md rule 7).
+ * saved to the user's profile and plan: in their account when signed in, in
+ * this browser for a guest (lib/coach-data.tsx). No sign-in needed: the plan
+ * route serves guests within a per-IP limit (CLAUDE.md rule 7).
  *
  * The scan is just "sit up straight" for a few seconds: the baseline that work
  * mode and stretches compare against. How the user really sits is measured
@@ -30,8 +31,9 @@ import {
   type OnboardingStepId,
 } from '@/components/coach'
 import { DEBUG_OVERLAY } from '@/config'
-import { CoachApiError, coachApi, type PlanResponse } from '@/lib/coach-api'
-import { useSaveScan } from '@/lib/coach-data'
+import { GuestSaveNote } from '@/components/GuestSaveNote'
+import { coachApi, type PlanResponse } from '@/lib/coach-api'
+import { useDataMode, useSaveScan, type DataMode } from '@/lib/coach-data'
 import { STARTER_PLAN_INSIGHT } from '@/lib/scan-insight'
 import { VISION } from '@/vision/config'
 import { useVisionEngine, useVisionSnapshot, VisionView, type Baseline } from '@/vision/engine'
@@ -45,17 +47,18 @@ const UPRIGHT_COPY = {
   totalMs: VISION.calibration.uprightMs,
 }
 
-const SAVE_ERROR = "We couldn't save your plan to your account. Try again."
-
-function planErrorMessage(err: unknown): string {
-  if (err instanceof CoachApiError && err.status === 401) return 'Your session has expired. Sign in again, then retry.'
-  return "We couldn't build your plan. Check your connection and try again."
+const SAVE_ERROR: Record<DataMode, string> = {
+  account: "We couldn't save your plan to your account. Try again.",
+  guest: "We couldn't save your plan in this browser. Try again.",
 }
+
+const PLAN_ERROR = "We couldn't build your plan. Check your connection and try again."
 
 export default function ScanPage() {
   const vision = useVisionEngine()
   const { engine } = vision
   const saver = useSaveScan()
+  const mode = useDataMode()
 
   const [step, setStep] = useState<Step>('front')
   const [capture, setCapture] = useState<Capture>('idle')
@@ -118,9 +121,9 @@ export default function ScanPage() {
         { ...res.plan, source: res.source },
       )
       if (abortRef.current === abort) setSaved(true)
-    } catch (err) {
+    } catch {
       if (abortRef.current !== abort || abort.signal.aborted) return
-      setError(stage === 'save' ? SAVE_ERROR : planErrorMessage(err))
+      setError(stage === 'save' ? SAVE_ERROR[mode] : PLAN_ERROR)
     } finally {
       if (abortRef.current === abort) setBuilding(false)
     }
@@ -246,6 +249,7 @@ export default function ScanPage() {
               </>
             }
           />
+          <GuestSaveNote variant="saved" />
           {DEBUG_OVERLAY && planRes && (
             <p className="text-xs text-muted-foreground">
               Plan source: {planRes.source}

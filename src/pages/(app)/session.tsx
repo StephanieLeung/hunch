@@ -6,7 +6,8 @@
  *   captures how the user sits now (every stretch measures from that) → for each step:
  *   name + instruction spoken, engine.runStretch() → the hold timer runs only
  *   while the camera sees them in position, and correction lines play when
- *   their form is off → Gemini recap, spoken and shown → saved to sessions.
+ *   their form is off → Gemini recap, spoken and shown → saved to sessions
+ *   (the account's, or this browser's for a guest).
  *
  * Only numbers leave the browser: the stretch IDs for the intro, and the
  * results for the recap and the sessions collection (CLAUDE.md rule 1).
@@ -20,7 +21,7 @@ import { BuildingPlan, CameraStage, Cat, GuidedSession, PlanView, SessionSummary
 import { ScanFirst } from '@/components/ScanFirst'
 import { VOICE_MODE } from '@/config'
 import { coachApi, type SummaryRequest } from '@/lib/coach-api'
-import { useSaveSession, usePlan, useProfile, useSessionCount, type SaveSession } from '@/lib/coach-data'
+import { useDataMode, useSaveSession, usePlan, useProfile, useSessionCount, type SaveSession } from '@/lib/coach-data'
 import {
   announcementLines,
   planToSteps,
@@ -30,6 +31,7 @@ import {
   type SessionStep,
   type StepOutcome,
 } from '@/lib/session-steps'
+import { latestPlanRebuild } from '@/lib/use-personalize-plan'
 import type { DiscomfortArea } from '@/server/stretch-library'
 import { baselineFromSamples } from '@/vision/calibration'
 import { VISION } from '@/vision/config'
@@ -57,6 +59,9 @@ const COUNTDOWN_FROM = 3
 /** Shortest settle (the intro usually runs longer): plenty of frames for the rest reference. */
 const SETTLE_MIN_MS = 2_000
 
+/** Once the camera is on, how long the settle step waits for a slow Gemini intro before going on without it. */
+const INTRO_WAIT_MS = 5_000
+
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
 export default function SessionPage() {
@@ -64,13 +69,13 @@ export default function SessionPage() {
   const profile = useProfile()
   const history = useSessionCount()
   if (plan.status === 'loading' || profile.status === 'loading' || history.status === 'loading') return null
-  if (!plan.record) return <ScanFirst reason="Your stretch session follows the plan your posture scan builds." />
+  if (!plan.data) return <ScanFirst reason="Your stretch session follows the plan your posture scan builds." />
   return (
     <Session
-      plan={plan.record.data}
-      planPersonalized={profile.record?.data.driftFrom === 'work'}
-      baseline={stretchBaseline(profile.record?.data.baseline)}
-      areas={profile.record?.data.discomfortAreas ?? []}
+      plan={plan.data}
+      planPersonalized={profile.data?.driftFrom === 'work'}
+      baseline={stretchBaseline(profile.data?.baseline)}
+      areas={profile.data?.discomfortAreas ?? []}
       sessionNumber={history.count + 1}
     />
   )
@@ -97,7 +102,9 @@ function Session({ plan, planPersonalized, baseline, areas, sessionNumber }: Ses
   const handoff = (location.state ?? null) as SessionHandoff | null
   const vision = useVisionEngine()
   const { engine } = vision
-  const voice = useVoicePlayer({ mode: VOICE_MODE, fetchTts: coachApi.tts })
+  const mode = useDataMode()
+  // ElevenLabs TTS is signed-in only (CLAUDE.md rule 7): guests hear the intro and recap in the browser voice.
+  const voice = useVoicePlayer({ mode: VOICE_MODE, fetchTts: mode === 'account' ? coachApi.tts : undefined })
   const saver = useSaveSession()
   /**
    * The plan this session runs, fixed at Start. The plan can change under us (work mode's
@@ -111,7 +118,11 @@ function Session({ plan, planPersonalized, baseline, areas, sessionNumber }: Ses
   // Arriving from /work while the plan rebuild was still running: it saves in the background,
   // and the profile's driftFrom turns 'work' once the new plan is in (live queries). Wait for
   // that on the start screen, at most WORK_MODE.planWaitMaxMs, and let the user skip it.
-  const [waitingForPlan, setWaitingForPlan] = useState(handoff?.planRebuilding === true && !planPersonalized)
+  // Router state survives a reload and Back, the request doesn't: only wait for one this page
+  // load started, and stop as soon as it ends without saving.
+  const [waitingForPlan, setWaitingForPlan] = useState(
+    () => handoff?.planRebuilding === true && !planPersonalized && latestPlanRebuild() !== null,
+  )
   const [planUpdated, setPlanUpdated] = useState(false)
   useEffect(() => {
     if (!waitingForPlan || !planPersonalized) return
@@ -120,8 +131,15 @@ function Session({ plan, planPersonalized, baseline, areas, sessionNumber }: Ses
   }, [planPersonalized, waitingForPlan])
   useEffect(() => {
     if (!waitingForPlan) return
+    let live = true
+    void latestPlanRebuild()?.then((saved) => {
+      if (live && !saved) setWaitingForPlan(false)
+    })
     const t = window.setTimeout(() => setWaitingForPlan(false), WORK_MODE.planWaitMaxMs)
-    return () => window.clearTimeout(t)
+    return () => {
+      live = false
+      window.clearTimeout(t)
+    }
   }, [waitingForPlan])
 
   const [phase, setPhaseState] = useState<Phase>('ready')
@@ -146,6 +164,8 @@ function Session({ plan, planPersonalized, baseline, areas, sessionNumber }: Ses
   const restSamplesRef = useRef<PostureMetrics[] | null>(null)
   /** Ends the settle wait at once when the user ends the session there. */
   const endSettleRef = useRef<(() => void) | null>(null)
+  /** The Gemini intro, fetched once per plan: Start again (e.g. after a camera error) doesn't pay twice. */
+  const introRef = useRef<{ key: string; text: Promise<string | null>; abort: AbortController } | null>(null)
 
   useEffect(() => {
     saverRef.current = saver
@@ -156,6 +176,7 @@ function Session({ plan, planPersonalized, baseline, areas, sessionNumber }: Ses
       mountedRef.current = false
       endedRef.current = true
       abortRef.current?.abort()
+      introRef.current?.abort.abort()
     }
   }, [])
   // GuidedSession and CameraStage mirror their media themselves, so the engine's view must not (or it flips back).
@@ -238,12 +259,22 @@ function Session({ plan, planPersonalized, baseline, areas, sessionNumber }: Ses
     abortRef.current = abort
     const startedAt = Date.now()
 
-    // Camera and the Gemini intro in parallel. The intro never blocks the session: no text, no intro.
-    const intro = coachApi
-      .intro({ stretches: plan.stretches.map((s) => s.id), discomfortAreas: areas, sessionNumber }, { signal: abort.signal })
-      .then((res) => res.text)
-      .catch(() => null)
-    const [introText] = await Promise.all([intro, vision.start()])
+    // The Gemini intro loads while the camera starts. It never holds the session up: no text, no intro.
+    const ids = plan.stretches.map((s) => s.id)
+    const key = ids.join(',')
+    let cached = introRef.current
+    if (cached?.key !== key) {
+      cached?.abort.abort()
+      const introAbort = new AbortController()
+      const text = coachApi
+        .intro({ stretches: ids, discomfortAreas: areas, sessionNumber }, { signal: introAbort.signal })
+        .then((res) => res.text)
+        .catch(() => null)
+      cached = { key, text, abort: introAbort }
+      introRef.current = cached
+    }
+    const intro = cached.text
+    await vision.start()
     if (!mountedRef.current || endedRef.current) return
     if (engine.status !== 'running') {
       backToReady()
@@ -259,7 +290,13 @@ function Session({ plan, planPersonalized, baseline, areas, sessionNumber }: Ses
     const ended = new Promise<void>((resolve) => {
       endSettleRef.current = resolve
     })
-    await Promise.race([Promise.all([introText ? voice.say(introText) : null, wait(SETTLE_MIN_MS)]), ended])
+    const speakIntro = async () => {
+      // Usually here by now. If Gemini is slow, a short wait, then on without it.
+      const text = await Promise.race([intro, wait(INTRO_WAIT_MS).then(() => null)])
+      // Not if this run ended (or a newer Start replaced it) meanwhile.
+      if (text && !endedRef.current && !abort.signal.aborted) await voice.say(text)
+    }
+    await Promise.race([Promise.all([speakIntro(), wait(SETTLE_MIN_MS)]), ended])
     endSettleRef.current = null
     const rest = baselineFromSamples(restSamplesRef.current, VISION.stretches.restSamples) ?? baseline
     restSamplesRef.current = null
@@ -375,7 +412,9 @@ function Session({ plan, planPersonalized, baseline, areas, sessionNumber }: Ses
         />
         {saveFailed && (
           <p className="mx-auto px-4 text-sm text-destructive" role="alert">
-            We couldn't save this session to your account.
+            {mode === 'account'
+              ? "We couldn't save this session to your account."
+              : "We couldn't save this session in this browser."}
           </p>
         )}
       </div>
@@ -456,7 +495,7 @@ function Session({ plan, planPersonalized, baseline, areas, sessionNumber }: Ses
       <header className="flex flex-col gap-2">
         <h1 className="text-4xl leading-none font-bold text-foreground sm:text-5xl">Stretch break</h1>
         <p className="max-w-2xl text-base text-muted-foreground">
-          {plan.stretches.length} stretches, about {minutes} {minutes === 1 ? 'minute' : 'minutes'}. A voice talks you
+          {activePlan.stretches.length} stretches, about {minutes} {minutes === 1 ? 'minute' : 'minutes'}. A voice talks you
           through each one. The camera checks your form, and each hold only counts down while you're in position.
         </p>
       </header>
@@ -476,7 +515,7 @@ function Session({ plan, planPersonalized, baseline, areas, sessionNumber }: Ses
             </div>
           )}
           <section className="rounded-3xl border-2 border-border bg-card p-6">
-            <PlanView plan={plan} compact />
+            <PlanView plan={activePlan} compact />
           </section>
         </>
       )}

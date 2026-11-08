@@ -26,6 +26,7 @@ export const integrations: Record<
   string,
   { billing: 'developer' | 'user'; anonymous?: boolean }
 > = {
-  google: { billing: 'user' },
+  // Hunch uses none. Examples:
+  // google: { billing: 'user' },
   // openai: { billing: 'developer', anonymous: true },
 }

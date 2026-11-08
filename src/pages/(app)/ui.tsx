@@ -334,11 +334,12 @@ export default function UiPreviewPage() {
         </Specimen>
       </Section>
 
-      <Section id="plan" title="Plan" note="Full plan with the insight line (always a rough, relative number), without insight, compact preview, and empty.">
+      <Section id="plan" title="Plan" note="Full plan with an insight line (a number gets the not-a-diagnosis note), without insight, compact preview, and empty.">
         <Specimen caption="full, with insight">
           <PlanView
             plan={MOCK_PLAN}
             insight={MOCK_INSIGHT}
+            insightNote="A rough number, not a diagnosis."
             actions={
               <>
                 <Button variant="outline">Stretch now</Button>

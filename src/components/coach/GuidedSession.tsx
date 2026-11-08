@@ -106,15 +106,18 @@ export function GuidedSession({
             <HoldRing {...hold} />
           ) : null}
 
-          <p
-            className={cn(
-              'inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-semibold',
-              inPosition ? 'bg-teal text-navy' : 'bg-muted text-foreground',
-            )}
-          >
-            <span aria-hidden className={cn('size-2.5 rounded-full border-2 border-current', inPosition ? 'bg-current' : 'bg-transparent')} />
-            {inPosition ? 'In position' : 'Ease back into position'}
-          </p>
+          {/* Hold stretches only: between reps the shoulders are meant to drop out of "position". */}
+          {!reps && (
+            <p
+              className={cn(
+                'inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-semibold',
+                inPosition ? 'bg-teal text-navy' : 'bg-muted text-foreground',
+              )}
+            >
+              <span aria-hidden className={cn('size-2.5 rounded-full border-2 border-current', inPosition ? 'bg-current' : 'bg-transparent')} />
+              {inPosition ? 'In position' : 'Ease back into position'}
+            </p>
+          )}
 
           {/* Fixed height so captions never shift the layout */}
           <div className="flex min-h-20 w-full items-center" aria-live="polite">
