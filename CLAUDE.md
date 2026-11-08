@@ -163,16 +163,16 @@ npx deepspace secrets set GEMINI_API_KEY=... ELEVENLABS_API_KEY=... ELEVENLABS_V
 - A running dev server picks up changes only on restart. The deployed app picks them up only on the next `deploy`.
 - Use **one** DeepSpace app for the team. Add the second person as a collaborator rather than creating a second app (docs: `/guides/collaborators.md`). We have two accounts with $50 credits each, so avoid anything that burns credits unnecessarily.
 
-Client flags live in `src/config.ts`, with defaults plus a URL-query override so they can flip in the deployed app without a rebuild (for example `?demo=1&debug=1&voice=elevenlabs`):
+Client flags live in `src/config.ts`, with defaults plus a URL-query override so they can flip in the deployed app without a rebuild (for example `?demo=1&debug=1&voice=browser`):
 
 | Flag | Values | Default | Effect |
 |---|---|---|---|
-| `VOICE_MODE` | `browser` \| `elevenlabs` | `browser` | Dynamic text (intro, summary) only: `browser` speaks it with free `speechSynthesis`, so tests don't spend ElevenLabs characters. Static lines always play the committed ElevenLabs clips (free) |
+| `VOICE_MODE` (`?voice=browser`) | `browser` \| `elevenlabs` | `elevenlabs` | Dynamic text (intro, summary) only: `elevenlabs` uses `/api/coach/tts` for signed-in users (guests always get the browser voice); `?voice=browser` speaks it with free `speechSynthesis`, so tests don't spend ElevenLabs characters. Static lines always play the committed ElevenLabs clips (free) |
 | `DEMO_MODE` | bool | `false` | shrinks every timer to seconds (stretch break 15s, plan rebuild 10s). Also a switch in Settings, remembered per browser (`hunch:demo`); `?demo` in the URL wins and `?demo=0` forces it off. Changing it reloads the page |
 | `DEBUG_OVERLAY` | bool | `false` | skeleton + live metric readouts |
 | `PIP_CAMERA` (`?pipcam=1`) | bool | `false` | forces the work-mode widget's camera on for that load. Users can also toggle it (camera button in the widget and on /work; remembered per browser): it shows the camera in a frame with live slouch detection instead of the big cat |
 
-Switch to `elevenlabs` only for final testing and the demo.
+Use `?voice=browser` while testing to save ElevenLabs characters.
 
 ## Computer vision reference
 

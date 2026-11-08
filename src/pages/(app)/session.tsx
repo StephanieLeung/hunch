@@ -403,7 +403,7 @@ function Session({ plan, planPersonalized, baseline, areas, sessionNumber }: Ses
           recap={finished.recap}
           actions={
             <>
-              <Link to="/home" className={buttonVariants({ variant: 'outline' })}>
+              <Link to="/home" className={buttonVariants({ variant: 'outline', size: 'lg' })}>
                 Home
               </Link>
               <Link to="/work" className={buttonVariants({ size: 'lg' })}>

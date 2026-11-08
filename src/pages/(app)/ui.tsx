@@ -310,7 +310,7 @@ export default function UiPreviewPage() {
             description="This helps pick stretches that matter to you."
             footer={
               <>
-                <Button variant="ghost">Back</Button>
+                <Button variant="ghost" size="lg">Back</Button>
                 <Button size="lg">Build my plan</Button>
               </>
             }
@@ -342,7 +342,7 @@ export default function UiPreviewPage() {
             insightNote="A rough number, not a diagnosis."
             actions={
               <>
-                <Button variant="outline">Stretch now</Button>
+                <Button variant="outline" size="lg">Stretch now</Button>
                 <Button size="lg">Start work mode</Button>
               </>
             }
@@ -492,7 +492,7 @@ export default function UiPreviewPage() {
             {...MOCK_SUMMARY}
             actions={
               <>
-                <Button variant="outline">Back to home</Button>
+                <Button variant="outline" size="lg">Home</Button>
                 <Button size="lg">Back to work</Button>
               </>
             }

@@ -399,7 +399,7 @@ function WorkMode({ baseline, profile }: { baseline: Baseline; profile: ProfileD
             </div>
           </div>
           <div className="flex flex-wrap justify-end gap-3">
-            <Link to="/home" className={buttonVariants({ variant: 'outline' })}>
+            <Link to="/home" className={buttonVariants({ variant: 'outline', size: 'lg' })}>
               Back to home
             </Link>
             <Button size="lg" onClick={() => void start()}>

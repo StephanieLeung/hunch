@@ -3,9 +3,10 @@
  * so they can flip in the deployed app without a rebuild:
  *   ?demo=1            DEMO_MODE      shrink every timer to seconds
  *   ?debug=1           DEBUG_OVERLAY  skeleton + live metric readouts
- *   ?voice=elevenlabs  VOICE_MODE     ElevenLabs TTS for the dynamic intro/summary (static lines are
- *                                    always the committed ElevenLabs clips; browser mode speaks the
- *                                    dynamic text with free speechSynthesis)
+ *   ?voice=browser     VOICE_MODE     speak the dynamic intro/summary with free speechSynthesis instead
+ *                                    of ElevenLabs TTS (the default; TTS is signed-in only, so guests
+ *                                    always get the browser voice). Static lines are always the
+ *                                    committed ElevenLabs clips
  *   ?pipcam=1          PIP_CAMERA     force the work-mode widget's camera on for this load (users can
  *                                    also toggle it; camera-preference.ts remembers their choice)
  *
@@ -62,5 +63,5 @@ export function setStoredDemoMode(on: boolean): void {
   window.location.reload()
 }
 export const DEBUG_OVERLAY: boolean = boolFlag('debug', false)
-export const VOICE_MODE: VoiceMode = params.get('voice') === 'elevenlabs' ? 'elevenlabs' : 'browser'
+export const VOICE_MODE: VoiceMode = params.get('voice') === 'browser' ? 'browser' : 'elevenlabs'
 export const PIP_CAMERA: boolean = boolFlag('pipcam', false)
