@@ -9,7 +9,7 @@ import {
 } from './calibration'
 import type { PostureMetrics } from './metrics'
 
-const base: PostureMetrics = { neckRatio: 1, headSizeRatio: 0.33, shoulderTilt: 0, headTilt: 0, shoulderWidth: 0.3 }
+const base: PostureMetrics = { neckRatio: 1, headSizeRatio: 0.33, shoulderTilt: 0, headTilt: 0, shoulderY: 0.7, earY: 0.4, shoulderWidth: 0.3 }
 
 describe('median', () => {
   it('works for odd, even and empty', () => {

@@ -4,7 +4,7 @@
  */
 
 import { VISION } from './config'
-import type { PostureMetrics } from './metrics'
+import { mapMetrics, type PostureMetrics } from './metrics'
 
 export function emaAlpha(dtMs: number, tauMs: number): number {
   if (dtMs <= 0) return 0
@@ -36,13 +36,8 @@ export function createMetricsSmoother(tauMs: number = VISION.emaTimeConstantMs):
         current = { ...m }
       } else {
         const a = emaAlpha(dt, tauMs)
-        current = {
-          neckRatio: ema(current.neckRatio, m.neckRatio, a),
-          headSizeRatio: ema(current.headSizeRatio, m.headSizeRatio, a),
-          shoulderTilt: ema(current.shoulderTilt, m.shoulderTilt, a),
-          headTilt: ema(current.headTilt, m.headTilt, a),
-          shoulderWidth: ema(current.shoulderWidth, m.shoulderWidth, a),
-        }
+        const prev = current
+        current = mapMetrics((k) => ema(prev[k], m[k], a))
       }
       lastMs = nowMs
       return current
