@@ -74,7 +74,21 @@ const THEMED_SWATCHES = [
   ['muted', 'bg-muted', '#E8F0F9 · #1B2A40'],
 ] as const
 
-const POSES: CatPose[] = ['tall', 'slouch', 'rest', 'away', 'neck_tilt', 'side_reach', 'chest_opener', 'cross_body', 'shrug_up']
+const POSES: CatPose[] = [
+  'tall',
+  'slouch',
+  'rest',
+  'away',
+  'neck_tilt',
+  'side_reach',
+  'chest_opener',
+  'cross_body',
+  'shrug_up',
+  'neck_rotation',
+  'wrist_prayer',
+  'upper_back_round',
+  'triceps_overhead',
+]
 
 /** Hold-timer simulator: the ring only counts down while "in position". */
 function SessionSimulator() {

@@ -1,8 +1,10 @@
 <!DOCTYPE html>
 <!--
-  Active theme lives in `data-theme` on the <html> element below. The static
-  value is the no-JS fallback; the inline script in <head> replaces it before
-  first paint from the user's Light / Dark / System preference.
+  Active theme lives in `data-theme` on the html element below. The static
+  value is the no-JS fallback; the inline script in the document head replaces it
+  before first paint from the user's Light / Dark / System preference.
+  Don't write literal tag names like "<" + "head>" in this comment: Vite injects its
+  dev scripts after the first one it finds, which would land them inside the comment.
   Theme ids are in src/themes.ts, colors in src/themes.css.
 -->
 <html lang="en" data-theme="sky">

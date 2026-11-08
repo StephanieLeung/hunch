@@ -22,5 +22,21 @@
   "cross_body.arm_higher": "Lift your arm up to chest height.",
   "cross_body.shoulders_down": "Keep your shoulders relaxed and down.",
   "shoulder_shrug.higher": "Lift your shoulders a little higher, up toward your ears.",
-  "shoulder_shrug.roll_back": "Make it a circle. Roll your shoulders back as they come down."
+  "shoulder_shrug.roll_back": "Make it a circle. Roll your shoulders back as they come down.",
+  "neck_rotation.turn_more": "Turn your head a little further, like you're looking over your shoulder.",
+  "neck_rotation.wrong_side": "Other way. Look over your other shoulder.",
+  "neck_rotation.shoulders_still": "Keep your shoulders facing forward. Just turn your head.",
+  "wrist_prayer.hands_together": "Press your palms together in front of your chest.",
+  "wrist_prayer.hands_center": "Bring your hands to the middle of your chest.",
+  "wrist_prayer.hands_lower": "Slowly lower your hands, keeping your palms together.",
+  "wrist_prayer.hands_higher": "Bring your hands back up to chest height.",
+  "wrist_prayer.elbows_out": "Let your elbows open out to the sides.",
+  "wrist_prayer.fingers_up": "Point your fingers up toward the ceiling.",
+  "upper_back_round.hands_together": "Clasp your hands together out in front of you.",
+  "upper_back_round.hands_up": "Bring your hands up to shoulder height.",
+  "upper_back_round.round_more": "Push your hands away and round your upper back. Let your head drop.",
+  "triceps_overhead.elbow_up": "Lift your elbow up beside your head.",
+  "triceps_overhead.hand_behind_head": "Bend your elbow and let your hand drop behind your head.",
+  "triceps_overhead.elbow_in": "Bring your elbow in, pointing up toward the ceiling.",
+  "triceps_overhead.hold_elbow": "Reach up with your other hand and gently hold your elbow."
 }

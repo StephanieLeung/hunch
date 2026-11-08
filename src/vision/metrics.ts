@@ -35,6 +35,9 @@ export const LM = {
   rightElbow: 14,
   leftWrist: 15,
   rightWrist: 16,
+  /** Index fingertips (part of the pose model, no hand model needed): which way the hands point. */
+  leftIndex: 19,
+  rightIndex: 20,
 } as const
 
 export interface PostureMetrics {
@@ -65,6 +68,11 @@ export interface PostureMetrics {
    */
   noseX: number
   /**
+   * Head turn (yaw) in degrees, from where the nose sits between the ears: 0 = facing the camera,
+   * + = turned toward the user's LEFT. 0 when the nose isn't visible. See headYawDeg.
+   */
+  headYaw: number
+  /**
    * Shoulder width in frame heights. Shrinks when the user reclines away from the camera.
    * The ratios above are divided by it, which is exactly why they can't see reclining.
    */
@@ -80,6 +88,7 @@ export const METRIC_KEYS = [
   'shoulderY',
   'earY',
   'noseX',
+  'headYaw',
   'shoulderWidth',
 ] as const satisfies readonly (keyof PostureMetrics)[]
 
@@ -148,6 +157,21 @@ export function computeMetrics(landmarks: readonly Landmark[], aspect = 1): Post
     shoulderY: shoulderMid.y,
     earY: earMid.y,
     noseX: point(landmarks, LM.nose, aspect)?.x ?? earMid.x,
+    headYaw: headYawDeg(le, re, point(landmarks, LM.nose, aspect)),
     shoulderWidth,
   }
+}
+
+/**
+ * Head yaw in degrees (+ = turned toward the user's LEFT), from aspect-corrected points.
+ * The user's left ear is on the image's right. Turning the head by θ toward the user's left
+ * moves the nose toward the left ear: with dl = leftEar.x − nose.x and dr = nose.x − rightEar.x,
+ * (dr − dl) / (dr + dl) = tan θ. Independent of head size and position in the frame.
+ */
+export function headYawDeg(leftEar: Point, rightEar: Point, nose: Point | null): number {
+  if (!nose) return 0
+  const dl = leftEar.x - nose.x
+  const dr = nose.x - rightEar.x
+  if (dl + dr <= 1e-6) return 0
+  return (Math.atan2(dr - dl, dr + dl) * 180) / Math.PI
 }

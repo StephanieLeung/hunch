@@ -87,10 +87,17 @@ describe('side_reach', () => {
     expect(s.check(frame({ ...reach, noseDx: 0.08 }), 'left').corrections).toEqual(['side_reach.lean_more'])
   })
 
-  it('counts an arm that left the top of the frame (low-visibility estimate above the head)', () => {
+  it('counts an arm just past the top of the frame as seen (slightly off-frame points count)', () => {
     const offTop: PoseSpec = { arms: { left: { elbow: [0.62, -0.05, 0.1], wrist: [0.6, -0.2, 0.06] } }, noseDx: -0.08 }
     const r = s.check(frame(offTop), 'left')
     expect(r).toMatchObject({ inPosition: true, corrections: [] })
+    expect(r.debug?.armSource).toBe(2)
+  })
+
+  it('still counts an arm far beyond the top of the frame, from the estimate', () => {
+    const farOff: PoseSpec = { arms: { left: { elbow: [0.62, -0.4, 0.1], wrist: [0.6, -0.6, 0.06] } }, noseDx: -0.08 }
+    const r = s.check(frame(farOff), 'left')
+    expect(r.inPosition).toBe(true)
     expect(r.debug?.armSource).toBe(1)
   })
 

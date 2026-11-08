@@ -42,7 +42,7 @@ export function makePose(spec: PoseSpec = {}): Landmark[] {
     visibility = 0.99,
     arms = {},
   } = spec
-  const lms: Landmark[] = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibility: 0.1 }))
+  const lms: Landmark[] = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibility: 0.01 })) // unused points: unseen
   const set = (i: number, x: number, y: number, vis = visibility) => (lms[i] = { x, y, z: 0, visibility: vis })
   // Unmirrored camera image: the subject's LEFT side appears on the image RIGHT.
   set(LM.leftShoulder, 0.5 + shoulderHalfW, shoulderY + shoulderDy)

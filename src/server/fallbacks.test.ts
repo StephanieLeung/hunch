@@ -32,14 +32,22 @@ describe('fallbackPlan', () => {
       'neck_tilt',
       'chest_opener',
       'shoulder_shrug',
-      'side_reach',
+      'upper_back_round',
     ])
   })
 
-  it('is honest about wrists', () => {
+  it('covers wrists with the prayer stretch', () => {
     const plan = fallbackPlan(['wrists'])
-    expect(plan.summary).toContain('None of these stretches target your wrists')
-    expect(plan.summary).toContain('balanced starter plan')
+    expect(plan.stretches[0].id).toBe('wrist_prayer')
+    expect(plan.summary).toContain('focused on your wrists')
+    expect(plan.summary).not.toContain('None of these stretches target your wrists')
+  })
+
+  it('only names areas the chosen stretches help', () => {
+    // Four neck/shoulder/back picks outrank the one wrist stretch, so wrists aren't covered.
+    const plan = fallbackPlan(['neck', 'shoulders', 'upper_back', 'wrists'])
+    const coversWrists = plan.stretches.some((s) => s.id === 'wrist_prayer')
+    expect(plan.summary.includes('None of these stretches target your wrists')).toBe(!coversWrists)
   })
 
   it('names the areas it focuses on', () => {
