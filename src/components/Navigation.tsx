@@ -14,6 +14,7 @@ import { AuthOverlay, useAuthProfileReady, signOut } from 'deepspace'
 import { ChevronDown, LogOut, Menu, X } from 'lucide-react'
 import { APP_NAME } from '../constants'
 import { Cat } from './coach/Cat'
+import { ThemeMenu } from './ThemeToggle'
 import type { Role } from '../constants'
 import { nav } from '../nav'
 import { cn } from '../lib/utils'
@@ -59,8 +60,8 @@ export default function Navigation() {
         to={item.path}
         aria-current={active ? 'page' : undefined}
         className={cn(
-          'rounded-full px-3 py-1.5 text-sm font-semibold outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-navy/45',
-          active ? 'bg-sky text-foreground' : 'text-muted-foreground hover:text-foreground',
+          'rounded-full px-3 py-1.5 text-sm font-semibold outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ink/45',
+          active ? 'bg-sky text-navy' : 'text-muted-foreground hover:text-foreground',
         )}
       >
         {item.label}
@@ -74,7 +75,7 @@ export default function Navigation() {
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4">
           <Link
             to="/home"
-            className="flex items-center gap-2 rounded-full font-display text-lg font-bold text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-navy/45"
+            className="flex items-center gap-2 rounded-full font-display text-lg font-bold text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ink/45"
           >
             <Cat pose="tall" className="size-8" />
             {APP_NAME}
@@ -83,6 +84,8 @@ export default function Navigation() {
           <div className="hidden items-center md:flex">{visibleNav.map(navLink)}</div>
 
           <div className="flex-1" />
+
+          <ThemeMenu />
 
           {!isLoaded ? null : isSignedIn && !profileReady ? (
             /* Signed in, profile still loading — skeleton pill, never the
@@ -141,7 +144,7 @@ export default function Navigation() {
             <button
               data-testid="nav-sign-in-button"
               onClick={() => setShowAuthModal(true)}
-              className="rounded-full border-2 border-navy bg-primary px-4 py-1.5 text-sm font-semibold text-primary-foreground outline-none hover:bg-[#ff96d3] focus-visible:ring-[3px] focus-visible:ring-navy/45"
+              className="rounded-full border-2 border-navy bg-primary px-4 py-1.5 text-sm font-semibold text-primary-foreground outline-none hover:bg-pink-hover focus-visible:ring-[3px] focus-visible:ring-ink/45"
             >
               Sign in
             </button>

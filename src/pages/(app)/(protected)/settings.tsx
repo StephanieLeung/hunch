@@ -5,6 +5,7 @@
 
 import { signOut, useUser } from 'deepspace'
 import { Button } from '@/components/ui'
+import { ThemeSegmented } from '@/components/ThemeToggle'
 
 export default function SettingsPage() {
   const { user } = useUser()
@@ -16,6 +17,14 @@ export default function SettingsPage() {
     <div className="min-h-full text-foreground">
       <div className="mx-auto max-w-2xl px-6 py-20">
         <h1 className="mb-12 text-4xl font-bold tracking-tight">Settings</h1>
+
+        <section aria-labelledby="appearance-title" className="mb-6 rounded-lg border border-border bg-card p-6">
+          <h2 id="appearance-title" className="text-lg font-semibold">Appearance</h2>
+          <p className="mt-1 mb-4 text-sm text-muted-foreground">
+            Light, dark, or follow your computer&apos;s setting.
+          </p>
+          <ThemeSegmented />
+        </section>
 
         <section className="rounded-lg border border-border bg-card p-6">
           <h2 className="mb-4 text-lg font-semibold">Your account</h2>
