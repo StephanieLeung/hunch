@@ -1,0 +1,255 @@
+/**
+ * Work mode, end to end: camera + slouch detection against the user's
+ * baseline, voice nudges, the stretch-break timer, pause/resume and the
+ * numbers for the session summary. The page adds the PiP window, the
+ * notification and navigation. No DeepSpace imports.
+ *
+ * Everything runs off the engine's frames, which keep coming from the PiP
+ * window while the app tab is hidden (timers in a hidden tab are throttled).
+ *
+ * Pausing turns the camera off, so the widget's "Not watching right now" is true.
+ */
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { PostureStatus } from '../components/coach/types'
+import {
+  useVisionEvents,
+  useVisionFrames,
+  useVisionSnapshot,
+  type Baseline,
+  type UseVisionEngine,
+  type WorkModeHandle,
+} from '../vision/engine'
+import type { VoicePlayer } from '../voice/player'
+import { createBreakTimer, type BreakTimer } from './break-timer'
+import { WORK_MODE } from './config'
+
+export type WorkPhase = 'idle' | 'starting' | 'running' | 'paused' | 'stopped'
+
+/** For the session summary: the same shape as SummaryRequest.workMode. */
+export interface WorkStats {
+  minutes: number
+  nudges: number
+}
+
+/** Router state /work hands to /session when a stretch break starts. */
+export interface SessionHandoff {
+  workMode?: WorkStats
+}
+
+export interface UseWorkModeOptions {
+  vision: UseVisionEngine
+  /** The user's calibrated upright baseline (profile). Work mode can't start without it. */
+  baseline: Baseline | null
+  voice: VoicePlayer
+  /** Called once each time the break comes due (after the voice line is queued). */
+  onBreakDue?: () => void
+}
+
+export interface UseWorkMode {
+  phase: WorkPhase
+  /** What the widget shows. */
+  status: PostureStatus
+  nextBreakMs: number
+  breakDue: boolean
+  /** Nudges played so far. */
+  nudges: number
+  /** Time at the desk with posture readable (not paused or away). */
+  trackedMs: number
+  /** Camera on + watching. Resolves false if the camera didn't start (see vision.error). */
+  start(): Promise<boolean>
+  pause(): void
+  resume(): Promise<boolean>
+  stop(): void
+  /** "Later": push the break back by WORK_MODE.snoozeMs. */
+  snooze(): void
+  stats(): WorkStats
+}
+
+interface Readout {
+  slouching: boolean
+  away: boolean
+  nextBreakMs: number
+  nudges: number
+  trackedMs: number
+}
+
+const INITIAL: Readout = { slouching: false, away: false, nextBreakMs: WORK_MODE.breakEveryMs, nudges: 0, trackedMs: 0 }
+
+export function useWorkMode({ vision, baseline, voice, onBreakDue }: UseWorkModeOptions): UseWorkMode {
+  const { engine, start: cameraOn, stop: cameraOff } = vision
+  const [phase, setPhaseState] = useState<WorkPhase>('idle')
+  const [breakDue, setBreakDue] = useState(false)
+  /** What to show while not running (paused, stopped): frozen at that moment. */
+  const [frozen, setFrozen] = useState<Readout>(INITIAL)
+
+  // Read from frame callbacks, which must never see stale state.
+  const phaseRef = useRef<WorkPhase>('idle')
+  const taskRef = useRef<WorkModeHandle | null>(null)
+  const timerRef = useRef<BreakTimer | null>(null)
+  /** Nudges and tracked time from earlier runs (before a pause). */
+  const bankedRef = useRef({ nudges: 0, trackedMs: 0 })
+  /** Frame timestamp when a person was last readable. */
+  const lastSeenRef = useRef(0)
+  /** A slouch_start with no slouch_end since: the next nudge says "still". */
+  const stillSlouchedRef = useRef(false)
+  const breakFiredRef = useRef(false)
+  const onBreakDueRef = useRef(onBreakDue)
+  useEffect(() => {
+    onBreakDueRef.current = onBreakDue
+  })
+
+  const setPhase = useCallback((next: WorkPhase) => {
+    phaseRef.current = next
+    setPhaseState(next)
+  }, [])
+
+  const totals = useCallback(() => {
+    const s = taskRef.current?.state
+    return {
+      nudges: bankedRef.current.nudges + (s?.nudges ?? 0),
+      trackedMs: bankedRef.current.trackedMs + (s?.trackedMs ?? 0),
+    }
+  }, [])
+
+  const read = useCallback(
+    (frameMs: number | null): Readout => ({
+      slouching: taskRef.current?.state.slouching ?? false,
+      away: frameMs !== null && frameMs - lastSeenRef.current > WORK_MODE.awayAfterMs,
+      nextBreakMs: timerRef.current?.remainingMs(Date.now()) ?? WORK_MODE.breakEveryMs,
+      ...totals(),
+    }),
+    [totals],
+  )
+
+  /** Ends the running task, folding its numbers into the bank. */
+  const bank = useCallback(() => {
+    const task = taskRef.current
+    if (!task) return
+    bankedRef.current = {
+      nudges: bankedRef.current.nudges + task.state.nudges,
+      trackedMs: bankedRef.current.trackedMs + task.state.trackedMs,
+    }
+    taskRef.current = null
+    task.stop()
+  }, [])
+
+  const watch = useCallback(async (): Promise<boolean> => {
+    if (!baseline) return false
+    await cameraOn() // never throws; the error is on vision.error
+    if (engine.status !== 'running') return false
+    stillSlouchedRef.current = false
+    lastSeenRef.current = performance.now()
+    taskRef.current = engine.startWorkMode(baseline)
+    return true
+  }, [baseline, cameraOn, engine])
+
+  // Every frame, ~10×/s, from the PiP window: who's in frame, and is the break due.
+  useVisionFrames(engine, (f) => {
+    if (f.metrics) lastSeenRef.current = f.timestampMs
+    if (phaseRef.current !== 'running' || breakFiredRef.current) return
+    if (timerRef.current?.due(Date.now())) {
+      breakFiredRef.current = true
+      setBreakDue(true)
+      void voice.play('break.reminder')
+      onBreakDueRef.current?.()
+    }
+  })
+
+  useVisionEvents(engine, (e) => {
+    if (phaseRef.current !== 'running') return
+    if (e.type === 'slouch_start') {
+      void voice.play(stillSlouchedRef.current ? 'nudge.slouch_again' : 'nudge.slouch', { ifIdle: true })
+      stillSlouchedRef.current = true
+    } else if (e.type === 'slouch_end') {
+      stillSlouchedRef.current = false
+    }
+  })
+
+  const live = useVisionSnapshot(engine, (f) => read(f.timestampMs), WORK_MODE.uiRefreshMs)
+
+  const start = useCallback(async () => {
+    if (phaseRef.current === 'running' || phaseRef.current === 'starting') return true
+    setPhase('starting')
+    bankedRef.current = { nudges: 0, trackedMs: 0 }
+    breakFiredRef.current = false
+    setBreakDue(false)
+    if (!(await watch())) {
+      setPhase('idle')
+      return false
+    }
+    timerRef.current = createBreakTimer(WORK_MODE.breakEveryMs, Date.now())
+    setFrozen(INITIAL)
+    setPhase('running')
+    return true
+  }, [setPhase, watch])
+
+  const pause = useCallback(() => {
+    if (phaseRef.current !== 'running') return
+    timerRef.current?.pause(Date.now())
+    setFrozen(read(null))
+    bank()
+    cameraOff()
+    voice.stop()
+    setPhase('paused')
+  }, [bank, cameraOff, read, setPhase, voice])
+
+  const resume = useCallback(async () => {
+    if (phaseRef.current !== 'paused') return false
+    setPhase('starting')
+    if (!(await watch())) {
+      setPhase('paused')
+      return false
+    }
+    timerRef.current?.resume(Date.now())
+    setPhase('running')
+    return true
+  }, [setPhase, watch])
+
+  const stop = useCallback(() => {
+    if (phaseRef.current === 'idle' || phaseRef.current === 'stopped') return
+    setFrozen(read(null))
+    bank()
+    cameraOff()
+    voice.stop()
+    setBreakDue(false)
+    setPhase('stopped')
+  }, [bank, cameraOff, read, setPhase, voice])
+
+  const snooze = useCallback(() => {
+    timerRef.current?.snooze(Date.now(), WORK_MODE.snoozeMs)
+    breakFiredRef.current = false
+    setBreakDue(false)
+  }, [])
+
+  const stats = useCallback((): WorkStats => {
+    const t = totals()
+    return { minutes: t.trackedMs / 60_000, nudges: t.nudges }
+  }, [totals])
+
+  const shown = phase === 'running' && live ? live : frozen
+  // While the camera is off or still starting, nothing is being watched.
+  const status: PostureStatus =
+    phase === 'paused' || phase === 'starting'
+      ? 'paused'
+      : shown.away
+        ? 'away'
+        : shown.slouching
+          ? 'slouching'
+          : 'good'
+
+  return {
+    phase,
+    status,
+    nextBreakMs: breakDue ? 0 : shown.nextBreakMs,
+    breakDue,
+    nudges: shown.nudges,
+    trackedMs: shown.trackedMs,
+    start,
+    pause,
+    resume,
+    stop,
+    snooze,
+    stats,
+  }
+}

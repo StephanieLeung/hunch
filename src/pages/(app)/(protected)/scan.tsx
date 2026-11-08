@@ -7,9 +7,8 @@
  * drift summary, discomfort areas) go to /api/coach/plan and the database
  * (rule 1). The camera turns off as soon as the scan is done.
  *
- * The side-view step slots in between front and discomfort once
- * engine.calibrateSide() lands (feat/side-view-scan). Until then the step bar
- * shows it as skipped and the plan uses the front view only.
+ * Front view only: the side-view scan is out of scope for now (it waits on
+ * feat/side-view-scan), so the step bar shows it as skipped.
  */
 
 import { useEffect, useRef, useState } from 'react'

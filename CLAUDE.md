@@ -82,10 +82,16 @@ src/
     test-helpers.ts      # synthetic landmark builders for unit tests
   voice/                 # Tyler
     voice-lines.json     # static lines with stable IDs
-    player.ts            # (todo) queue, no overlap, VOICE_MODE switching
+    player.ts            # createVoicePlayer: one queue, never overlaps; play(id) static clips, say(text) dynamic
+    use-voice-player.ts  # React: one player per component, silenced on unmount
   workmode/              # PiP widget, timers, notifications
-    pip.ts               # Document Picture-in-Picture window helper
-    vision-pip.ts        # popOutVision(engine): moves the engine's video into PiP (detection survives a hidden tab)
+    pip.ts               # Document Picture-in-Picture window helper (copies styles, sets a <base>)
+    use-pip-window.ts    # PiP window as React state, for createPortal
+    use-work-mode.ts     # work mode orchestration: camera, slouch nudges (voice), break timer, pause, stats
+    break-timer.ts       # pure stretch-break countdown (pause, snooze)
+    notify.ts            # break notification (Notifications API; no-op if unsupported or denied)
+    config.ts            # WORK_MODE timings (break interval, snooze, away), shrunk by ?demo=1
+    vision-pip.ts        # popOutVision(engine): moves the engine's video into PiP (used by /debug)
   components/coach/      # presentational coach UI (no DeepSpace imports, so it renders in PiP and /ui).
                          # Stretch data comes from server/stretch-library.ts, plan types from server/coach-schemas.ts
   pages/(app)/           # app pages (dynamic; providers mounted)
@@ -94,7 +100,9 @@ src/
   pages/(app)/debug.tsx  # vision debug page: tune thresholds, record fixtures (devOnly in nav)
   pages/(app)/(protected)/  # pages that require sign-in
   pages/(app)/(protected)/scan.tsx  # onboarding: front scan → discomfort → plan, saved to profile + plan
-                         # (side step slots in once calibrateSide() merges)
+                         # (front only: the side scan is out of scope for now)
+  pages/(app)/(protected)/work.tsx  # work mode: PiP widget (camera hidden behind it, detection paced by the PiP
+                         # window's rAF), voice nudges, stretch break → /session with { workMode } in router state
   schemas/               # profile, plan, sessions collections (owner-only.ts: each user sees only their own)
   lib/coach-api.ts       # typed client for /api/coach/* (sends the JWT as Bearer)
   lib/coach-data.ts      # React hooks for the user's own records: useProfile, usePlan, useSaveScan
@@ -142,9 +150,10 @@ Client flags live in `src/config.ts`, with defaults plus a URL-query override so
 
 | Flag | Values | Default | Effect |
 |---|---|---|---|
-| `VOICE_MODE` | `browser` \| `elevenlabs` | `browser` | `browser` uses free `speechSynthesis`, so tests don't spend ElevenLabs characters |
+| `VOICE_MODE` | `browser` \| `elevenlabs` | `browser` | Dynamic text (intro, summary) only: `browser` speaks it with free `speechSynthesis`, so tests don't spend ElevenLabs characters. Static lines always play the committed ElevenLabs clips (free) |
 | `DEMO_MODE` | bool | `false` | shrinks every timer to seconds |
 | `DEBUG_OVERLAY` | bool | `false` | skeleton + live metric readouts |
+| `PIP_CAMERA` (`?pipcam=1`) | bool | `false` | shows the camera in the work-mode widget (hidden by default); the fallback if hidden detection ever stalls |
 
 Switch to `elevenlabs` only for final testing and the demo.
 
@@ -259,7 +268,12 @@ All prompts live in `src/server/prompts.ts`.
 - **Static lines** (stretch instructions, corrections, countdowns, nudges) live in `src/voice/voice-lines.json` with stable IDs.
 - `npm run voice:generate` (`scripts/generate-voice-lines.ts`) generates them via ElevenLabs into `public/audio/<id>.mp3`. **Commit the audio and `public/audio/manifest.json`.** It only generates lines that are new or whose text, voice or model changed (the manifest stores a hash of all three), so re-running is free. `-- --dry-run` shows the character cost first; `-- --force` regenerates everything.
 - **Dynamic lines** (intro, summary) are generated per session by `/api/coach/tts`, then played client-side.
-- `src/voice/player.ts` queues lines, never overlaps them, and switches on `VOICE_MODE`. In `browser` mode it speaks the same text via `speechSynthesis`.
+- `src/voice/player.ts` queues lines and never overlaps them:
+  - `play(id)` always plays the committed clip `public/audio/<id>.mp3`, in every mode, because it's already paid for. If the clip is missing, it speaks the text with `speechSynthesis`.
+  - `say(text)` uses `/api/coach/tts` only in `VOICE_MODE=elevenlabs`; otherwise, or if TTS is off or fails, it uses `speechSynthesis`.
+  - Pass `{ ifIdle: true }` for corrections, so a stale one is dropped instead of queued.
+  - The TTS call is injected (`fetchTts: coachApi.tts`), so `src/voice/` stays DeepSpace-free.
+- A test checks that every line has a generated clip and every vision correction ID has a line.
 
 ## Data
 
