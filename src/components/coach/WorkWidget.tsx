@@ -1,4 +1,4 @@
-import { Pause, Play, Square } from 'lucide-react'
+import { Clock, Pause, Play, Square } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Cat, type CatPose } from './Cat'
 import { formatClock } from './format'
@@ -8,8 +8,13 @@ export interface WorkWidgetProps {
   status: PostureStatus
   /** Time until the next stretch break. */
   nextBreakMs: number
+  /** The break is due: the bottom bar offers Start / Later instead of Pause / Stop. */
+  breakDue?: boolean
   onPauseToggle?: () => void
   onStop?: () => void
+  onStartBreak?: () => void
+  /** "Later": push the break back a little. */
+  onSnooze?: () => void
   className?: string
 }
 
@@ -33,7 +38,16 @@ const BUTTON =
  * Gold (slouching) is a sticker colour in both themes, so that state keeps
  * navy ink; every other state sits on a themed field and uses ink.
  */
-export function WorkWidget({ status, nextBreakMs, onPauseToggle, onStop, className }: WorkWidgetProps) {
+export function WorkWidget({
+  status,
+  nextBreakMs,
+  breakDue = false,
+  onPauseToggle,
+  onStop,
+  onStartBreak,
+  onSnooze,
+  className,
+}: WorkWidgetProps) {
   const copy = COPY[status]
   const paused = status === 'paused'
   return (
@@ -64,23 +78,41 @@ export function WorkWidget({ status, nextBreakMs, onPauseToggle, onStop, classNa
         </div>
       </div>
       <div className="flex h-12 shrink-0 items-center gap-2 border-t-2 border-ink/15 bg-card/70 px-3 text-ink dark:bg-card">
-        <p className="mr-auto text-xs leading-tight">
-          {paused ? (
-            'Break timer paused'
-          ) : (
-            <>
-              Stretch break in <span className="font-display text-base font-bold tabular-nums">{formatClock(nextBreakMs)}</span>
-            </>
-          )}
-        </p>
-        <button type="button" className={BUTTON} onClick={onPauseToggle}>
-          {paused ? <Play className="size-3.5 fill-current" aria-hidden /> : <Pause className="size-3.5 fill-current" aria-hidden />}
-          {paused ? 'Resume' : 'Pause'}
-        </button>
-        <button type="button" className={BUTTON} onClick={onStop} aria-label="Stop work mode">
-          <Square className="size-3 fill-current" aria-hidden />
-          Stop
-        </button>
+        {breakDue ? (
+          <>
+            <p className="mr-auto flex items-center gap-1.5 font-display text-base leading-tight font-bold" role="status">
+              <Clock className="size-4" aria-hidden />
+              Time to stretch
+            </p>
+            <button type="button" className={BUTTON} onClick={onSnooze}>
+              Later
+            </button>
+            <button type="button" className={cn(BUTTON, 'bg-primary text-navy')} onClick={onStartBreak}>
+              Start
+            </button>
+          </>
+        ) : (
+          <>
+            <p className="mr-auto text-xs leading-tight">
+              {paused ? (
+                'Break timer paused'
+              ) : (
+                <>
+                  Stretch break in{' '}
+                  <span className="font-display text-base font-bold tabular-nums">{formatClock(nextBreakMs)}</span>
+                </>
+              )}
+            </p>
+            <button type="button" className={BUTTON} onClick={onPauseToggle}>
+              {paused ? <Play className="size-3.5 fill-current" aria-hidden /> : <Pause className="size-3.5 fill-current" aria-hidden />}
+              {paused ? 'Resume' : 'Pause'}
+            </button>
+            <button type="button" className={BUTTON} onClick={onStop} aria-label="Stop work mode">
+              <Square className="size-3 fill-current" aria-hidden />
+              Stop
+            </button>
+          </>
+        )}
       </div>
     </section>
   )

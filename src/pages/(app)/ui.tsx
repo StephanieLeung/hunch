@@ -362,6 +362,11 @@ export default function UiPreviewPage() {
               </div>
             </Specimen>
           ))}
+          <Specimen caption="break due (Start / Later)">
+            <div className="w-fit overflow-hidden rounded-xl border-2 border-ink/30 shadow-[0_12px_28px_-12px_rgba(33,53,83,0.45)]">
+              <WorkWidget status="good" nextBreakMs={0} breakDue onStartBreak={() => {}} onSnooze={() => {}} />
+            </div>
+          </Specimen>
         </div>
       </Section>
 

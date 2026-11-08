@@ -86,6 +86,21 @@ export interface PoseFrame {
 }
 
 /**
+ * What paces the detection loop:
+ * - `video`: the video's requestVideoFrameCallback (one tick per new camera frame). Needs the
+ *   video to be shown.
+ * - `window`: the video's window's requestAnimationFrame. Use it when the video sits hidden in
+ *   a visible window (work mode's PiP widget): that window keeps animating, and detection
+ *   reads the playing video whether or not it's drawn.
+ */
+export type LoopDriver = 'video' | 'window'
+
+export interface PoseLoopOptions {
+  maxFps?: number
+  driver?: LoopDriver
+}
+
+/**
  * Runs detection on each new video frame until the returned stop function is
  * called. Capped at `maxFps` (default VISION.maxFps; work mode passes
  * VISION.workModeMaxFps).
@@ -94,7 +109,7 @@ export function startPoseLoop(
   video: HTMLVideoElement,
   landmarker: PoseLandmarker,
   onFrame: (frame: PoseFrame) => void,
-  { maxFps = VISION.maxFps }: { maxFps?: number } = {},
+  { maxFps = VISION.maxFps, driver = 'video' }: PoseLoopOptions = {},
 ): () => void {
   let stopped = false
   let lastTs = 0
@@ -104,7 +119,7 @@ export function startPoseLoop(
 
   // Use the video's own window so the loop follows the element into a PiP window.
   const schedule = () => {
-    if (typeof video.requestVideoFrameCallback === 'function') {
+    if (driver === 'video' && typeof video.requestVideoFrameCallback === 'function') {
       const id = video.requestVideoFrameCallback(tick)
       cancelPending = () => video.cancelVideoFrameCallback(id)
     } else {

@@ -15,6 +15,7 @@ import {
   startPoseLoop,
   stopCamera,
   type Delegate,
+  type LoopDriver,
   type PoseFrame,
 } from '../pose'
 import type { PoseLandmarker } from '@mediapipe/tasks-vision'
@@ -50,8 +51,16 @@ function createVideoElement(): HTMLVideoElement {
   return video
 }
 
+export interface CameraSourceOptions {
+  /**
+   * What paces detection (see LoopDriver in pose.ts). Default `video`. Work mode uses `window`
+   * because its video is hidden behind the PiP widget.
+   */
+  driver?: LoopDriver
+}
+
 /** Webcam + MediaPipe Pose Landmarker (self-hosted model, GPU with CPU fallback). */
-export function createCameraSource(): FrameSource {
+export function createCameraSource({ driver = 'video' }: CameraSourceOptions = {}): FrameSource {
   const frames = createEmitter<PoseFrame>('vision:source')
   let video: HTMLVideoElement | null = null
   let stream: MediaStream | null = null
@@ -71,7 +80,7 @@ export function createCameraSource(): FrameSource {
     if (!video || !landmarker || !stream) return
     // Moving a media element between documents can pause it.
     video.play().catch(() => {})
-    stopLoop = startPoseLoop(video, landmarker, frames.emit, { maxFps })
+    stopLoop = startPoseLoop(video, landmarker, frames.emit, { maxFps, driver })
   }
 
   return {
