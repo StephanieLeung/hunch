@@ -21,7 +21,8 @@ import type { CapturePhase } from '@/vision/calibration'
 import { VISION, type SlouchMetricKey } from '@/vision/config'
 import { MetricReadout } from '@/vision/DebugOverlay'
 import {
-  ENABLED_STRETCH_IDS,
+  EXPERIMENTAL_STRETCH_IDS,
+  TESTABLE_STRETCH_IDS,
   STRETCH_DETECTORS,
   useVisionEngine,
   useVisionEvents,
@@ -433,9 +434,10 @@ export default function VisionDebugPage() {
                 onChange={(e) => setStretchId(e.target.value as VisionStretchId)}
                 disabled={stretchOn}
               >
-                {ENABLED_STRETCH_IDS.map((id) => (
+                {TESTABLE_STRETCH_IDS.map((id) => (
                   <option key={id} value={id}>
                     {id}
+                    {(EXPERIMENTAL_STRETCH_IDS as readonly string[]).includes(id) && ' (experimental)'}
                   </option>
                 ))}
               </select>

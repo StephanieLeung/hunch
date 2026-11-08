@@ -118,6 +118,13 @@ export const VISION = {
     maxCreditGapMs: 250,
     /** Without a calibrated baseline, the runner captures this many frames at the start as "rest". */
     restSamples: 10,
+    /**
+     * Points slightly OUTSIDE the camera view still count. MediaPipe keeps estimating a hand or
+     * elbow that leaves the frame (low visibility, x/y past 0..1); within `margin` of the edge
+     * (in frame widths/heights) that estimate is used if its visibility is at least
+     * `minVisibility`. Points inside the frame still need normal visibility (hidden ≠ off-frame).
+     */
+    offscreen: { margin: 0.2, minVisibility: 0.05 },
 
     neckTilt: {
       /** Head tilt toward the target side, vs baseline, to count as in position. Loosened from 15 after testing. */
@@ -158,6 +165,88 @@ export const VISION = {
       offscreenMinVisibility: 0.05,
       /** Also counts as "arm up": a visible elbow at least this far above its shoulder (baseline shoulder widths), even if still below the ears. */
       minElbowAboveShoulder: 0.6,
+    },
+    neckRotation: {
+      /**
+       * Head yaw toward the target side vs baseline, degrees (from where the nose sits between
+       * the ears). The estimate under-reads big turns as the far ear hides: a full look over the
+       * shoulder (head in profile) measured ~30° on camera. Set to 35 by choice: stricter than that
+       * reference reading, so it needs a turn the estimate reads past 35. Lower it if full turns fail.
+       */
+      minTurnDeg: 35,
+      /** Turning this far the WRONG way triggers neck_rotation.wrong_side. */
+      wrongSideDeg: 15,
+      /** Shoulders must stay square: a torso twist narrows them. Max narrowing vs baseline (fraction). */
+      maxShoulderNarrow: 0.12,
+    },
+    wristPrayer: {
+      /**
+       * Hands together: wrist-to-wrist distance (baseline shoulder widths), OR the index fingertips
+       * within maxTipGap when both are seen. Palms pressed together still leave the wrist points a
+       * hand-width apart, so 0.35 failed real prayer hands.
+       */
+      maxWristGap: 0.6,
+      maxTipGap: 0.3,
+      /** Hands centred on the body: wrist midpoint's sideways offset from the shoulder midpoint. */
+      maxCenterOffset: 0.35,
+      /**
+       * Hands lowered far enough to stretch the wrists: the elbow angle (shoulder → elbow → wrist,
+       * in the image) must be at least this. Hands up by the chin fold the arm (~10–25°); palms at
+       * mid-chest read ~50°; lowered further ~70–90°. Replaced a "wrists below the shoulders" check.
+       * Both elbows must pass; skipped when an elbow or shoulder isn't seen. Tune on /debug (`elbowAngle`).
+       */
+      minElbowAngleDeg: 45,
+      /** Not too low: wrist midpoint at most this far below the shoulder line (shoulder widths). */
+      maxBelowShoulders: 1.8, // raised from 1.3: lowered hands (the deeper stretch) failed as "too low"
+      /** Elbows out to the sides (forearms roughly level): elbow spread ÷ shoulder width. */
+      minElbowSpread: 1.1,
+    },
+    upperBackRound: {
+      /** Hands clasped together in front: wrist-to-wrist distance, OR index fingertips within maxTipGap. Loosened from 0.4. */
+      maxWristGap: 0.7,
+      maxTipGap: 0.3,
+      /** Hands at about shoulder height: |wrist midpoint − shoulder line|. */
+      maxHandHeightOffset: 0.6,
+      /**
+       * The rounding itself: the shoulders draw forward (narrower vs baseline, fraction) and/or the
+       * head drops (neckRatio drop, fraction). Either one counts.
+       */
+      minShoulderNarrow: 0.05,
+      minNeckDrop: 0.1,
+    },
+    /** Loosened after testing: the hand doesn't have to be behind the head, and every limit is wider. */
+    tricepsOverhead: {
+      /** Elbow points/off-frame estimates down to this visibility count (seen, or above the top edge). */
+      offscreenMinVisibility: 0.05,
+      /**
+       * Elbow up: above ear level, OR at least this far above its own shoulder (shoulder widths).
+       * The chest opener (elbows wide at shoulder height) still fails: its elbows aren't raised.
+       */
+      minElbowAboveShoulder: 0.2,
+      /** Elbow points up, not out: max sideways distance from the head centre (shoulder widths). Was 0.9. */
+      maxElbowOut: 1.2,
+      /**
+       * Optional: also require the hand dropped behind the head (a visible wrist below the elbow and
+       * near the head). Off: the hand can be anywhere; a hand behind the head is still accounted for
+       * (see inferFromHandsBehindHead).
+       */
+      requireHandBehindHead: false,
+      minWristBelowElbow: 0.15,
+      maxWristOut: 0.7,
+      /**
+       * The OTHER hand holds the raised elbow: its wrist (or index fingertip) within this distance of
+       * the elbow (shoulder widths; was 0.6). Off-frame estimates count. requireHold false = no assist.
+       */
+      requireHold: true,
+      maxHoldDistance: 0.9,
+      /**
+       * Account for hands behind the head, where they're usually hidden: if the stretched hand and
+       * the other hand are both near/behind the head (seen there, or MediaPipe's low-visibility
+       * estimate puts them there), that counts as holding the elbow.
+       */
+      inferFromHandsBehindHead: true,
+      /** "Near/behind the head": within this of the head centre sideways, between ear level − this and the shoulders. Was 0.7. */
+      behindHeadRadius: 0.9,
     },
     crossBody: {
       /** How far the wrist travels from the body midline to the opposite shoulder (1 = level with it). */

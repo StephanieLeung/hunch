@@ -9,7 +9,17 @@
  * so it costs the client bundle nothing.
  */
 
-export const STRETCH_IDS = ['neck_tilt', 'side_reach', 'chest_opener', 'cross_body', 'shoulder_shrug'] as const
+export const STRETCH_IDS = [
+  'neck_tilt',
+  'side_reach',
+  'chest_opener',
+  'cross_body',
+  'shoulder_shrug',
+  'neck_rotation',
+  'wrist_prayer',
+  'upper_back_round',
+  'triceps_overhead',
+] as const
 export type StretchId = (typeof STRETCH_IDS)[number]
 
 /**
@@ -118,5 +128,45 @@ export const STRETCHES: Record<StretchId, StretchDef> = {
     sides: 'none',
     areas: ['shoulders', 'neck'],
     defaultReason: 'Releases tension that creeps into your shoulders and neck while you work.',
+  },
+  neck_rotation: {
+    id: 'neck_rotation',
+    name: 'Neck rotation',
+    instruction: 'Turn your head to look over your shoulder. Keep your shoulders facing forward.',
+    kind: 'hold',
+    holdSeconds: 20,
+    sides: 'both',
+    areas: ['neck'],
+    defaultReason: 'Loosens the stiffness that builds up from facing one screen all day.',
+  },
+  wrist_prayer: {
+    id: 'wrist_prayer',
+    name: 'Prayer wrist stretch',
+    instruction: 'Press your palms together in front of your chest, then slowly lower your hands with your elbows out.',
+    kind: 'hold',
+    holdSeconds: 20,
+    sides: 'none',
+    areas: ['wrists'],
+    defaultReason: 'Stretches the wrists and forearms that work hard on the keyboard and mouse.',
+  },
+  upper_back_round: {
+    id: 'upper_back_round',
+    name: 'Upper-back stretch',
+    instruction: 'Clasp your hands out in front, push them away and round your upper back.',
+    kind: 'hold',
+    holdSeconds: 20,
+    sides: 'none',
+    areas: ['upper_back', 'shoulders'],
+    defaultReason: 'Opens up the space between your shoulder blades after hours of sitting.',
+  },
+  triceps_overhead: {
+    id: 'triceps_overhead',
+    name: 'Overhead triceps stretch',
+    instruction: 'Raise one elbow up beside your head and gently hold it with your other hand.',
+    kind: 'hold',
+    holdSeconds: 20,
+    sides: 'both',
+    areas: ['shoulders', 'upper_back'],
+    defaultReason: 'Stretches the backs of your arms and shoulders that tighten from typing.',
   },
 }

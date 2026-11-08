@@ -7,11 +7,33 @@ import type { Landmark, PostureMetrics } from '../metrics'
 import type { Baseline } from '../slouch'
 
 /**
- * Same IDs as STRETCH_IDS in src/server/stretch-library.ts (Tyler's, on feat/coach-api).
- * Import from there once it's on main; kept here so src/vision builds on its own until then.
+ * The library stretches: exactly STRETCH_IDS in src/server/stretch-library.ts (a test there
+ * keeps them equal). These are the ones a plan can contain.
  */
-export const VISION_STRETCH_IDS = ['neck_tilt', 'side_reach', 'chest_opener', 'cross_body', 'shoulder_shrug'] as const
-export type VisionStretchId = (typeof VISION_STRETCH_IDS)[number]
+export const VISION_STRETCH_IDS = [
+  'neck_tilt',
+  'side_reach',
+  'chest_opener',
+  'cross_body',
+  'shoulder_shrug',
+  'neck_rotation',
+  'wrist_prayer',
+  'upper_back_round',
+  'triceps_overhead',
+] as const
+
+/**
+ * Experimental stretches: detected and tunable on /debug, but not in the stretch library yet,
+ * so no plan includes them. To add a new stretch, put its ID here first; to promote it, add its
+ * library entry (name, instruction, hold, sides, areas) and a Cat pose on the app side, then move
+ * the ID into VISION_STRETCH_IDS. Empty for now: the last four were promoted.
+ */
+export const EXPERIMENTAL_STRETCH_IDS = [] as const
+
+export type LibraryStretchId = (typeof VISION_STRETCH_IDS)[number]
+export type ExperimentalStretchId = (typeof EXPERIMENTAL_STRETCH_IDS)[number]
+/** Any stretch the vision side can detect (library + experimental). */
+export type VisionStretchId = LibraryStretchId | ExperimentalStretchId
 
 /** The USER's left/right (CLAUDE.md A↔B conventions), not the image's. */
 export type Side = 'left' | 'right'

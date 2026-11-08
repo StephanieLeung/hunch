@@ -22,5 +22,21 @@
   "cross_body.shoulders_down": "5bc1d7fa76abd1fe",
   "shoulder_shrug.higher": "896a76463f1f3446",
   "chest_opener.elbows_back": "2c0bbb2772ac291c",
-  "shoulder_shrug.roll_back": "4d1785ece1ec27a5"
+  "shoulder_shrug.roll_back": "4d1785ece1ec27a5",
+  "neck_rotation.turn_more": "1eaafce1a5db7ac3",
+  "neck_rotation.wrong_side": "269aafc1b66f34b5",
+  "neck_rotation.shoulders_still": "76f6a77b8b9114a1",
+  "wrist_prayer.hands_together": "8b608502e3cda52f",
+  "wrist_prayer.hands_center": "62dc4af65c5952a1",
+  "wrist_prayer.hands_lower": "3f53b7210d1ce957",
+  "wrist_prayer.hands_higher": "504b105d36024ea1",
+  "wrist_prayer.elbows_out": "08dce6083f5113fc",
+  "wrist_prayer.fingers_up": "62350c3ab4372d06",
+  "upper_back_round.hands_together": "beffa382bff4d205",
+  "upper_back_round.hands_up": "bb33b8f92685f461",
+  "upper_back_round.round_more": "e4380a8a1a885826",
+  "triceps_overhead.elbow_up": "8e70f64525da4283",
+  "triceps_overhead.hand_behind_head": "ea6dc8f7a388dc01",
+  "triceps_overhead.elbow_in": "825c92ce211bd022",
+  "triceps_overhead.hold_elbow": "17dae0877e090f66"
 }

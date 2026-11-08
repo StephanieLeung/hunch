@@ -20,7 +20,17 @@ export function toPlanStretch(id: StretchId, reason: string, holdSeconds: number
 
 /** Order used when nothing else decides (and to break ties). Disabled stretches are dropped. */
 const DEFAULT_ORDER: readonly StretchId[] = (
-  ['neck_tilt', 'chest_opener', 'shoulder_shrug', 'cross_body', 'side_reach'] as const
+  [
+    'neck_tilt',
+    'chest_opener',
+    'shoulder_shrug',
+    'upper_back_round',
+    'neck_rotation',
+    'wrist_prayer',
+    'triceps_overhead',
+    'cross_body',
+    'side_reach',
+  ] as const
 ).filter((id) => PLAN_STRETCH_IDS.includes(id))
 const FALLBACK_PLAN_SIZE = 4
 
@@ -35,11 +45,13 @@ export function fallbackPlan(areas: readonly DiscomfortArea[]): Plan {
   const score = (id: StretchId) => STRETCHES[id].areas.filter((a) => wanted.has(a)).length
   const ids = [...DEFAULT_ORDER].sort((a, b) => score(b) - score(a)).slice(0, FALLBACK_PLAN_SIZE)
 
-  const covered = areas.filter((a) => a !== 'wrists').map((a) => DISCOMFORT_AREA_LABELS[a])
+  // Name only the areas the chosen stretches actually help.
+  const helps = (a: DiscomfortArea) => ids.some((id) => STRETCHES[id].areas.includes(a))
+  const covered = areas.filter(helps).map((a) => DISCOMFORT_AREA_LABELS[a])
   let summary = covered.length
     ? `Here's a starter plan focused on your ${joinWords(covered)}.`
     : `Here's a balanced starter plan for desk posture.`
-  if (wanted.has('wrists')) {
+  if (wanted.has('wrists') && !helps('wrists')) {
     summary += ' None of these stretches target your wrists, so try keeping your keyboard and mouse at elbow height.'
   }
 

@@ -90,6 +90,42 @@ const POSES: Record<CatPose, PoseSpec> = {
     eyes: 'happy',
   },
   shoulder_shrug: TALL,
+  /** Looking over the (screen-)left shoulder, body square. */
+  neck_rotation: { ...TALL, head: { x: -16, y: 2, rotate: -8, scale: 0.94 } },
+  /** Paws pressed together at the chest, elbows out. */
+  wrist_prayer: {
+    ...TALL,
+    arms: [
+      [[98, 142], [74, 170], [118, 156]],
+      [[142, 142], [166, 170], [122, 156]],
+    ],
+    eyes: 'closed',
+  },
+  /** Paws clasped out in front, back rounded, head dropped. */
+  upper_back_round: {
+    ...TALL,
+    head: { x: 0, y: 12, rotate: 0, scale: 1 },
+    squash: 0.95,
+    arms: [
+      [[98, 142], [104, 168], [116, 152]],
+      [[142, 142], [136, 168], [124, 152]],
+    ],
+    eyes: 'closed',
+  },
+  /**
+   * Left elbow up high beside the head (the curve peaks above it), paw dropping behind the head;
+   * the other arm reaches over to hold the elbow. A quadratic's peak sits halfway to its control
+   * point, hence the control point well above the frame top.
+   */
+  triceps_overhead: {
+    ...TALL,
+    head: { x: 4, y: 2, rotate: 6, scale: 1 },
+    arms: [
+      [[98, 142], [36, -60], [110, 84]],
+      [[142, 142], [168, 24], [78, 34]],
+    ],
+    eyes: 'happy',
+  },
   shrug_up: {
     ...TALL,
     head: { x: 0, y: 10, rotate: 0, scale: 1 },

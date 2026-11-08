@@ -71,7 +71,7 @@ export const sideReach: StretchDetector = {
         lean,
         // How far the highest elbow/wrist estimate sits above ear level (baseline shoulder widths).
         armAbove: Number.isFinite(highestY) ? (headY - highestY) / u : NaN,
-        // Which evidence fired: 2 = seen above head, 1 = elbow raised or off-frame estimate, 0 = none.
+        // Which evidence fired: 2 = seen (or just off-frame) above head, 1 = elbow raised or a far off-frame estimate, 0 = none.
         armSource: seenAboveHead ? 2 : elbowRaised || estimatedAboveHead ? 1 : 0,
       },
     }
