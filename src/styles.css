@@ -8,14 +8,28 @@
 /*
  * Theming — shadcn-style CSS variables with [data-theme] selectors.
  *
- * The @theme block below holds the default theme (sky, the app's only theme).
- * Any other theme would live in `themes.css` as a `[data-theme="<id>"]` override block. Switching
- * themes = changing the data-theme attribute on <html> in index.html. No
- * JS, no FOUC.
+ * The @theme block below holds the default theme (sky, light). The dark
+ * theme (night) lives in `themes.css` as a `[data-theme="night"]` override
+ * block. The active theme is the data-theme attribute on <html>: an inline
+ * script in index.html sets it before first paint from the user's
+ * Light / Dark / System preference (src/theme-preference.ts), so there's no
+ * flash.
+ *
+ * Two kinds of colour:
+ *   - Named palette (navy, sky, butter, pink, teal, gold, lilac…): fixed
+ *     brand colours, identical in every theme. Use them for "stickers",
+ *     small pastel things that keep their colour in the dark, and navy for
+ *     the ink ON those stickers.
+ *   - Semantic tokens (background, card, ink, sky-field…): flip per theme.
+ *     `ink` is text/outlines on the page; `sky-field` / `lilac-field` are
+ *     large pastel areas that go deep at night.
  *
  * Status colors (success, warning, info) are intentionally NOT themed —
  * they stay consistent across every preset.
  */
+
+/* `dark:` variant for rare one-offs; prefer semantic tokens. */
+@custom-variant dark (&:where([data-theme="night"], [data-theme="night"] *));
 @font-face {
   font-family: 'Baloo 2';
   font-style: normal;
@@ -61,6 +75,14 @@
   --color-gold: #f5bf53;
   --color-lilac: #e7c9f5;
   --color-peach: #fcdccf;
+  --color-pink-hover: #ff96d3;
+
+  /* Semantic world tokens: these flip in the night theme (themes.css).
+     ink = text, outlines and ink marks on the page (navy by day, chalk at night).
+     *-field = large pastel areas (sections, highlight cards, ring tracks). */
+  --color-ink: #213553;
+  --color-sky-field: #cae1f5;
+  --color-lilac-field: #e7c9f5;
 
   /* Posture states. Gold appears ONLY for a real, sustained slouch. */
   --color-posture-good: #01dacc;
@@ -203,9 +225,8 @@
  */
 @layer base {
   html {
-    /* The sky theme is light: a bright venue table and daytime desks. */
-    color-scheme: light;
-    accent-color: var(--color-navy);
+    /* color-scheme comes from the active [data-theme] block in themes.css. */
+    accent-color: var(--color-ink);
   }
 
   html, body, #root {
@@ -221,7 +242,7 @@
     -moz-osx-font-smoothing: grayscale;
     font-size: 15px;
     color: var(--color-foreground);
-    caret-color: var(--color-navy);
+    caret-color: var(--color-ink);
   }
 
   h1, h2, h3 {
@@ -257,6 +278,10 @@
   ::-webkit-scrollbar-thumb {
     border-radius: 999px;
     background-color: var(--color-sky-deep);
+  }
+
+  [data-theme="night"] ::-webkit-scrollbar-thumb {
+    background-color: var(--color-input);
   }
 
   ::-webkit-scrollbar-thumb:hover {

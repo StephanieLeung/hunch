@@ -39,7 +39,7 @@ export function SidewaysCheck({ status, className }: SidewaysCheckProps) {
         </div>
       </div>
       <p className="flex items-start gap-2 rounded-2xl bg-muted px-3 py-2.5 text-sm text-muted-foreground">
-        <Lightbulb className="mt-0.5 size-4 shrink-0 text-navy" aria-hidden />
+        <Lightbulb className="mt-0.5 size-4 shrink-0 text-ink" aria-hidden />
         <span>Tip: tilt your screen roughly upright.</span>
       </p>
     </div>
