@@ -74,6 +74,9 @@ function WorkMode({ baseline, profile }: { baseline: Baseline; profile: ProfileD
 
   const closeNotification = useRef<() => void>(() => {})
   const startBreakRef = useRef<() => void>(() => {})
+  const stopRef = useRef<() => void>(() => {})
+  /** Bumped by every Start and stop: a start whose camera answers after a newer one (or a stop) leaves the window alone. */
+  const startRunRef = useRef(0)
 
   const work = useWorkMode({
     vision,
@@ -130,20 +133,21 @@ function WorkMode({ baseline, profile }: { baseline: Baseline; profile: ProfileD
     200,
   )
 
-  // Closing the PiP window stops work mode (detection can't run without it).
+  // Closing the PiP window (its X, or Chrome's "back to tab") stops work mode like Stop does,
+  // report and all: detection can't run without it.
   const pipWasOpen = useRef(false)
-  const stopWork = work.stop
   useEffect(() => {
     if (pip.window) pipWasOpen.current = true
     else if (pipWasOpen.current) {
       pipWasOpen.current = false
-      stopWork()
+      stopRef.current()
     }
-  }, [pip.window, stopWork])
+  }, [pip.window])
 
   const fps = useVisionSnapshot(engine, (f) => f.fps, 1_000)
 
   async function start() {
+    const run = ++startRunRef.current
     setError(null)
     setStoppedDrift(null)
     // Asking doesn't wait for an answer. Then the PiP window, before any other await: it
@@ -160,15 +164,17 @@ function WorkMode({ baseline, profile }: { baseline: Baseline; profile: ProfileD
     }
     setInline(!opened)
     if (!(await work.start())) {
+      // Stopped while starting (Stop, or the floating window closed), maybe started again since:
+      // not a failure, and any open window is the newer start's.
+      if (run !== startRunRef.current) return
       pip.close()
-      // Without an engine error, work mode was stopped while starting (Stop, or the floating
-      // window closed): not a failure. engine.error, not vision.error: this closure's `vision`
-      // is from before the click.
+      // engine.error, not vision.error: this closure's `vision` is from before the click.
       if (engine.error) setError(`Couldn't start the camera: ${engine.error.message}`)
     }
   }
 
   function stop() {
+    startRunRef.current++
     closeNotification.current()
     const drift = work.drift()
     // Too few readable frames to say how they sat: no report.
@@ -186,6 +192,7 @@ function WorkMode({ baseline, profile }: { baseline: Baseline; profile: ProfileD
   }
   useEffect(() => {
     startBreakRef.current = startBreak
+    stopRef.current = stop
   })
 
   function snooze() {
@@ -201,6 +208,13 @@ function WorkMode({ baseline, profile }: { baseline: Baseline; profile: ProfileD
 
   const active = work.phase === 'starting' || work.phase === 'running' || work.phase === 'paused'
   const togglePause = () => (work.phase === 'paused' ? void resume() : work.pause())
+  // The drift and the time it covers, from the same moment: the stop, or the plan rebuild.
+  const report =
+    work.phase === 'stopped' && stoppedDrift
+      ? { drift: stoppedDrift, trackedMs: work.trackedMs }
+      : personalized.status === 'done'
+        ? { drift: personalized.drift, trackedMs: personalized.trackedMs }
+        : null
 
   const widget = (
     <WidgetWithCamera engine={engine} fill={!!pip.window} cameraOn={cameraOn}>
@@ -361,12 +375,12 @@ function WorkMode({ baseline, profile }: { baseline: Baseline; profile: ProfileD
       )}
 
       {/* After stopping: how they sat this session. Once the plan is personalized (even while still
-          working), also how it changed from the starter plan. */}
-      {(work.phase === 'stopped' && stoppedDrift) || personalized.status === 'done' ? (
+          working), the drift it was built from, and how the plan changed from the starter plan. */}
+      {report ? (
         <div id="work-report" className="scroll-mt-6" aria-live="polite">
           <WorkReport
-            drift={work.phase === 'stopped' && stoppedDrift ? stoppedDrift : personalized.drift}
-            minutesLabel={formatMinutes(work.trackedMs)}
+            drift={report.drift}
+            minutesLabel={formatMinutes(report.trackedMs)}
             before={personalized.before}
             after={personalized.status === 'done' ? personalized.plan : null}
           />

@@ -35,15 +35,27 @@ export interface PersonalizedPlan {
   before: Plan | null
   /** The drift summary the new plan was built from. */
   drift: DriftSummary | null
+  /** Time tracked at the desk when that drift was taken, for the report's "over N min". */
+  trackedMs: number
   /** One line about how they sat (scanInsight), shown above the new plan. */
   insight?: string
 }
 
-const IDLE: PersonalizedPlan = { status: 'idle', plan: null, before: null, drift: null }
+const IDLE: PersonalizedPlan = { status: 'idle', plan: null, before: null, drift: null, trackedMs: 0 }
+
+/**
+ * The latest rebuild this page load started: resolves true once its plan is saved, false if
+ * not. Module state, so /session (where a stretch break goes) knows whether there's anything
+ * to wait for: it outlives /work, but not a reload, which kills the request too.
+ */
+let latestRebuild: Promise<boolean> | null = null
+export function latestPlanRebuild(): Promise<boolean> | null {
+  return latestRebuild
+}
 
 export interface UsePersonalizePlanOptions {
   work: Pick<UseWorkMode, 'phase' | 'trackedMs' | 'drift'>
-  /** The user's profile. Personalizes only while its drift is null. */
+  /** The user's profile. Personalizes until its driftFrom is 'work'. */
   profile: ProfileData
 }
 
@@ -73,15 +85,19 @@ export function usePersonalizePlan({ work, profile }: UsePersonalizePlanOptions)
     // Too few readable frames to say anything about how they sit.
     if (!drift || drift.samples < VISION.calibration.minSamples) return
     triedRef.current = true
+    const trackedMs = work.trackedMs
     // Copy the starter plan now: the save below replaces the record.
     const starter = current.data ? { stretches: current.data.stretches, summary: current.data.summary } : null
 
-    setState({ ...IDLE, status: 'building', before: starter, drift })
-    void (async () => {
+    setState({ ...IDLE, status: 'building', before: starter, drift, trackedMs })
+    latestRebuild = (async () => {
       try {
         const res = await coachApi.plan(
           { front: drift, side: profile.side ?? undefined, discomfortAreas: profile.discomfortAreas },
         )
+        // The route's built-in plan (Gemini failed, or a guest is over the limit) only knows the
+        // areas, not the drift: don't save it as personalized, so the next visit tries again.
+        if (res.source === 'fallback') throw new Error(`Gemini fell back (${res.fallbackReason ?? 'unknown'})`)
         const plan: Plan = res.plan
         // Explicit fields: never send userId back (the server stamps it).
         await saver.save(
@@ -89,11 +105,13 @@ export function usePersonalizePlan({ work, profile }: UsePersonalizePlanOptions)
           { ...plan, source: res.source },
         )
         if (mountedRef.current) {
-          setState({ status: 'done', plan, before: starter, drift, insight: scanInsight(drift, profile.side) })
+          setState({ status: 'done', plan, before: starter, drift, trackedMs, insight: scanInsight(drift, profile.side) })
         }
+        return true
       } catch (err) {
         console.warn('[work] could not personalize the plan; keeping the starter plan', err)
         if (mountedRef.current) setState({ ...IDLE, status: 'failed' })
+        return false
       }
     })()
   }, [due, work, profile, saver, current.data])

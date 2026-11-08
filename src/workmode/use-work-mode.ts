@@ -115,6 +115,8 @@ export function useWorkMode({ vision, baseline, voice, onBreakDue }: UseWorkMode
   /** A slouch_start with no slouch_end since: the next nudge says "still". */
   const stillSlouchedRef = useRef(false)
   const breakFiredRef = useRef(false)
+  /** Bumped by every start, resume and stop: a camera start that answers after a newer one (or a stop) does nothing. */
+  const runRef = useRef(0)
   const onBreakDueRef = useRef(onBreakDue)
   useEffect(() => {
     onBreakDueRef.current = onBreakDue
@@ -155,10 +157,10 @@ export function useWorkMode({ vision, baseline, voice, onBreakDue }: UseWorkMode
     task.stop()
   }, [])
 
-  const watch = useCallback(async (): Promise<boolean> => {
+  const watch = useCallback(async (run: number): Promise<boolean> => {
     if (!baseline) return false
     await cameraOn() // never throws; the error is on vision.error
-    if (engine.status !== 'running') return false
+    if (run !== runRef.current || engine.status !== 'running') return false
     stillSlouchedRef.current = false
     lastSeenRef.current = performance.now()
     if (!driftRef.current || !sameBaseline(driftRef.current.baseline, baseline)) {
@@ -194,15 +196,15 @@ export function useWorkMode({ vision, baseline, voice, onBreakDue }: UseWorkMode
 
   const start = useCallback(async () => {
     if (phaseRef.current === 'running' || phaseRef.current === 'starting') return true
+    const run = ++runRef.current
     setPhase('starting')
     bankedRef.current = { nudges: 0, trackedMs: 0 }
     driftRef.current = null
     breakFiredRef.current = false
     setBreakDue(false)
-    if (!(await watch())) {
-      // Unless stop() ran meanwhile (it already set 'stopped'). The cast undoes TS's
-      // narrowing from before the await.
-      if ((phaseRef.current as WorkPhase) === 'starting') setPhase('idle')
+    if (!(await watch(run))) {
+      // Unless stop() or a newer start took over meanwhile: the phase is theirs now.
+      if (run === runRef.current) setPhase('idle')
       return false
     }
     timerRef.current = createBreakTimer(WORK_MODE.breakEveryMs, Date.now())
@@ -223,9 +225,10 @@ export function useWorkMode({ vision, baseline, voice, onBreakDue }: UseWorkMode
 
   const resume = useCallback(async () => {
     if (phaseRef.current !== 'paused') return false
+    const run = ++runRef.current
     setPhase('starting')
-    if (!(await watch())) {
-      if ((phaseRef.current as WorkPhase) === 'starting') setPhase('paused')
+    if (!(await watch(run))) {
+      if (run === runRef.current) setPhase('paused')
       return false
     }
     timerRef.current?.resume(Date.now())
@@ -235,6 +238,7 @@ export function useWorkMode({ vision, baseline, voice, onBreakDue }: UseWorkMode
 
   const stop = useCallback(() => {
     if (phaseRef.current === 'idle' || phaseRef.current === 'stopped') return
+    runRef.current++
     setFrozen(read(null))
     bank()
     cameraOff()
