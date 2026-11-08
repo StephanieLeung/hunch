@@ -1,0 +1,94 @@
+import type { ReactNode } from 'react'
+import { Check } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import type { OnboardingStepId, StepStatus } from './types'
+
+export interface OnboardingStep {
+  id: OnboardingStepId
+  label: string
+  status: StepStatus
+}
+
+export const ONBOARDING_LABELS: Record<OnboardingStepId, string> = {
+  front: 'Front scan',
+  side: 'Side scan',
+  discomfort: 'Discomfort',
+  plan: 'Plan',
+}
+
+/** Builds the four steps with `current` as the active one. Pass `skipped` for a cut side scan. */
+export function onboardingSteps(current: OnboardingStepId, skipped: OnboardingStepId[] = []): OnboardingStep[] {
+  const order: OnboardingStepId[] = ['front', 'side', 'discomfort', 'plan']
+  const at = order.indexOf(current)
+  return order.map((id, i) => ({
+    id,
+    label: ONBOARDING_LABELS[id],
+    status: skipped.includes(id) ? 'skipped' : i < at ? 'done' : i === at ? 'current' : 'upcoming',
+  }))
+}
+
+export function StepProgress({ steps }: { steps: OnboardingStep[] }) {
+  const currentIndex = steps.findIndex((s) => s.status === 'current')
+  return (
+    <nav aria-label="Posture scan progress">
+      <p className="sr-only">
+        Step {currentIndex + 1} of {steps.length}
+      </p>
+      <ol className="flex items-center gap-2 sm:gap-3">
+        {steps.map((step, i) => (
+          <li key={step.id} className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3" aria-current={step.status === 'current' ? 'step' : undefined}>
+            <span
+              className={cn(
+                'grid size-8 shrink-0 place-items-center rounded-full border-2 text-sm font-bold font-display',
+                step.status === 'done' && 'border-navy bg-teal text-navy',
+                step.status === 'current' && 'border-navy bg-butter text-navy',
+                step.status === 'upcoming' && 'border-input bg-card text-muted-foreground',
+                step.status === 'skipped' && 'border-dashed border-input bg-transparent text-muted-foreground',
+              )}
+            >
+              {step.status === 'done' ? <Check className="size-4" strokeWidth={3} aria-hidden /> : i + 1}
+            </span>
+            <span
+              className={cn(
+                'truncate text-sm',
+                step.status === 'current' ? 'font-semibold text-foreground' : 'text-muted-foreground',
+                step.status === 'skipped' && 'line-through decoration-1',
+                step.status !== 'current' && 'hidden sm:inline',
+              )}
+            >
+              {step.label}
+              {step.status === 'skipped' && <span className="sr-only"> (skipped)</span>}
+              {step.status === 'done' && <span className="sr-only"> (done)</span>}
+            </span>
+            {i < steps.length - 1 && (
+              <span aria-hidden className={cn('h-0.5 min-w-3 flex-1 rounded-full', step.status === 'done' ? 'bg-navy' : 'bg-border')} />
+            )}
+          </li>
+        ))}
+      </ol>
+    </nav>
+  )
+}
+
+export interface OnboardingShellProps {
+  steps: OnboardingStep[]
+  title: string
+  description?: ReactNode
+  children: ReactNode
+  /** Primary / secondary actions, right-aligned. */
+  footer?: ReactNode
+}
+
+export function OnboardingShell({ steps, title, description, children, footer }: OnboardingShellProps) {
+  return (
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-4 py-8 sm:px-6 sm:py-10">
+      <StepProgress steps={steps} />
+      <header className="flex max-w-2xl flex-col gap-2">
+        <h1 className="text-4xl leading-none font-bold text-foreground sm:text-5xl">{title}</h1>
+        {description && <div className="text-base text-muted-foreground">{description}</div>}
+      </header>
+      <div>{children}</div>
+      {footer && <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-6">{footer}</div>}
+    </div>
+  )
+}

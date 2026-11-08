@@ -1,0 +1,96 @@
+import type { ReactNode } from 'react'
+import { Cat } from './Cat'
+import { sidesLabel, STRETCH_COPY } from './stretches'
+import type { Plan, PlanStretch } from './types'
+
+function Meta({ stretch }: { stretch: PlanStretch }) {
+  const copy = STRETCH_COPY[stretch.id]
+  const sides = sidesLabel(stretch.sides)
+  const amount = copy.reps ? `${copy.reps} reps` : `${stretch.holdSeconds}s hold`
+  return (
+    <span className="flex flex-wrap gap-1.5">
+      <span className="rounded-full bg-sky px-2.5 py-0.5 text-xs font-semibold text-navy">{amount}</span>
+      {sides && <span className="rounded-full bg-lilac px-2.5 py-0.5 text-xs font-semibold text-navy">{sides}</span>}
+    </span>
+  )
+}
+
+export interface PlanViewProps {
+  plan: Plan | null
+  /** One rough, relative number from the scan, e.g. "Your head sits about 12° further forward when you relax." */
+  insight?: string
+  /** Short preview for the home hub. */
+  compact?: boolean
+  actions?: ReactNode
+}
+
+export function PlanView({ plan, insight, compact = false, actions }: PlanViewProps) {
+  if (!plan || plan.stretches.length === 0) {
+    return (
+      <div className="flex items-center gap-4 rounded-3xl border-2 border-dashed border-input px-5 py-6">
+        <Cat pose="rest" className="size-16 shrink-0" />
+        <div>
+          <p className="font-display text-xl leading-tight font-bold text-foreground">No plan yet</p>
+          <p className="text-sm text-muted-foreground">Your stretches show up here after your posture scan.</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (compact) {
+    const shown = plan.stretches.slice(0, 3)
+    const more = plan.stretches.length - shown.length
+    return (
+      <div className="flex flex-col gap-3">
+        <ol className="flex flex-col divide-y divide-border">
+          {shown.map((s, i) => (
+            <li key={s.id} className="flex items-center gap-3 py-2.5">
+              <Cat pose={s.id} className="size-11 shrink-0" />
+              <span className="min-w-0 flex-1 truncate font-semibold text-foreground">
+                <span className="sr-only">{i + 1}. </span>
+                {STRETCH_COPY[s.id].name}
+              </span>
+              <Meta stretch={s} />
+            </li>
+          ))}
+        </ol>
+        {more > 0 && <p className="text-sm text-muted-foreground">and {more} more</p>}
+        {actions && <div className="flex flex-wrap gap-3 pt-1">{actions}</div>}
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <p className="max-w-2xl text-lg text-foreground">{plan.summary}</p>
+      {insight && (
+        <div className="flex max-w-2xl items-center gap-4 rounded-3xl bg-butter px-5 py-4">
+          <span className="flex shrink-0 items-end" aria-hidden>
+            <Cat pose="slouch" className="size-14" />
+            <Cat pose="tall" className="-ml-3 size-14" />
+          </span>
+          <div className="flex flex-col">
+            <p className="font-display text-xl leading-tight font-bold text-navy">{insight}</p>
+            <p className="text-xs text-navy">A rough number from your scan, not a diagnosis.</p>
+          </div>
+        </div>
+      )}
+      <ol className="flex flex-col divide-y divide-border rounded-3xl border-2 border-border bg-card">
+        {plan.stretches.map((s, i) => (
+          <li key={s.id} className="flex items-start gap-4 px-5 py-4">
+            <span className="mt-1 grid size-8 shrink-0 place-items-center rounded-full border-2 border-navy font-display text-base font-bold text-navy">
+              {i + 1}
+            </span>
+            <Cat pose={s.id} className="size-16 shrink-0" />
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <p className="font-display text-xl leading-tight font-bold text-foreground">{STRETCH_COPY[s.id].name}</p>
+              <p className="text-sm text-muted-foreground">{s.reason}</p>
+              <Meta stretch={s} />
+            </div>
+          </li>
+        ))}
+      </ol>
+      {actions && <div className="flex flex-wrap justify-end gap-3">{actions}</div>}
+    </div>
+  )
+}

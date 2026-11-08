@@ -1,28 +1,54 @@
 /**
- * Placeholder home page — replace this with the app's real home.
+ * Home hub: the user's next step in the loop (scan → plan → work mode →
+ * stretch) and a preview of their plan.
  *
- * This is intentionally unstyled scaffolding, not a design to build on.
- * Design the app's own look (layout, theme tokens, typography) from your
- * product's point of view instead of extending this page.
+ * Until the profile/plan records exist (feat/coach-api), every user sees the
+ * new-user state. /ui shows the other stages with mock data.
  */
 
-import { useAuthProfileReady } from 'deepspace'
-import { APP_NAME } from '../../constants'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { AuthOverlay, useAuthProfileReady } from 'deepspace'
+import { buttonVariants } from '@/components/ui'
+import { Cat, HomeHub } from '@/components/coach'
 
 export default function HomePage() {
-  const { isSignedIn, user } = useAuthProfileReady({ requireUser: true })
+  const { isLoaded, isSignedIn, user } = useAuthProfileReady({ requireUser: true })
+  const [showAuth, setShowAuth] = useState(false)
+
+  if (!isLoaded) return null
+
+  if (!isSignedIn) {
+    return (
+      <div className="flex min-h-full items-center justify-center px-4 py-16">
+        <div className="flex max-w-md flex-col items-center gap-4 text-center">
+          <Cat pose="tall" className="size-32" />
+          <h1 className="text-4xl leading-none font-bold text-foreground">Sign in to start</h1>
+          <p className="text-base text-muted-foreground">
+            Your plan and progress are saved to your account. Your video never is: it stays on this laptop.
+          </p>
+          <button type="button" className={buttonVariants({ size: 'lg' })} onClick={() => setShowAuth(true)}>
+            Sign in
+          </button>
+        </div>
+        {showAuth && <AuthOverlay onClose={() => setShowAuth(false)} />}
+      </div>
+    )
+  }
+
+  const firstName = user?.name?.split(' ')[0]
 
   return (
-    <div className="flex min-h-full flex-col items-center justify-center gap-3 bg-background px-6 text-center text-foreground">
-      <h1 className="text-2xl font-semibold">{APP_NAME}</h1>
-      <p className="max-w-md text-sm text-muted-foreground">
-        This is a placeholder page. Replace <code>src/pages/(app)/home.tsx</code>{' '}
-        with the app&apos;s real home, and give the app its own theme in{' '}
-        <code>src/themes.css</code>.
-      </p>
-      {isSignedIn && user && (
-        <p className="text-sm text-muted-foreground">Signed in as {user.name ?? user.email}</p>
-      )}
-    </div>
+    <HomeHub
+      stage="scan"
+      plan={null}
+      name={firstName}
+      action={
+        // TODO(onboarding): /scan is the next route to build.
+        <Link to="/scan" className={buttonVariants({ size: 'lg' })}>
+          Start your posture scan
+        </Link>
+      }
+    />
   )
 }
