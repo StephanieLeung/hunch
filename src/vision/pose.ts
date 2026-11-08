@@ -59,7 +59,14 @@ export async function startCamera(video: HTMLVideoElement): Promise<MediaStream>
   video.srcObject = stream
   video.muted = true
   video.playsInline = true
-  await video.play()
+  try {
+    await video.play()
+  } catch (err) {
+    // The caller never gets the stream on failure, so turn the camera back off here.
+    stopCamera(stream)
+    video.srcObject = null
+    throw err
+  }
   return stream
 }
 
@@ -92,14 +99,18 @@ export function startPoseLoop(
   let stopped = false
   let lastTs = 0
   let fps = 0
+  let cancelPending: (() => void) | null = null
   const minInterval = 1000 / maxFps
 
   // Use the video's own window so the loop follows the element into a PiP window.
   const schedule = () => {
     if (typeof video.requestVideoFrameCallback === 'function') {
-      video.requestVideoFrameCallback(tick)
+      const id = video.requestVideoFrameCallback(tick)
+      cancelPending = () => video.cancelVideoFrameCallback(id)
     } else {
-      ;(video.ownerDocument.defaultView ?? window).requestAnimationFrame(tick)
+      const win = video.ownerDocument.defaultView ?? window
+      const id = win.requestAnimationFrame(tick)
+      cancelPending = () => win.cancelAnimationFrame(id)
     }
   }
 
@@ -129,5 +140,7 @@ export function startPoseLoop(
   schedule()
   return () => {
     stopped = true
+    cancelPending?.()
+    cancelPending = null
   }
 }

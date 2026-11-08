@@ -1,10 +1,11 @@
 /**
- * Dev-only UI preview: every coach component in each of its states, with
- * mock data, so the design can be reviewed without a camera. Linked from the
- * nav in dev only (src/nav.ts).
+ * UI preview: every coach component in each of its states, with mock data, so
+ * the design can be reviewed without a camera. The nav links it in dev only
+ * (src/nav.ts), but the route itself is reachable by URL in production too.
  */
 
 import { useEffect, useState, type ReactNode } from 'react'
+import { SHOULDER_SHRUG_REPS } from '@/server/stretch-library'
 import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui'
 import { ThemeMenu, ThemeSegmented } from '@/components/ThemeToggle'
 import {
@@ -372,7 +373,7 @@ export default function UiPreviewPage() {
             stepIndex={4}
             stepCount={5}
             inPosition
-            reps={{ count: 5, target: 8, phase: 'up' }}
+            reps={{ count: 5, target: SHOULDER_SHRUG_REPS, phase: 'up' }}
             correction={null}
             upNext={null}
             media={<MockFeed pose="shrug_up" />}

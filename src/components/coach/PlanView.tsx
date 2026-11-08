@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react'
 import { Cat } from './Cat'
-import { sidesLabel, STRETCH_COPY } from './stretches'
+import { sidesLabel, STRETCHES } from './stretches'
 import type { Plan, PlanStretch } from './types'
 
 function Meta({ stretch }: { stretch: PlanStretch }) {
-  const copy = STRETCH_COPY[stretch.id]
   const sides = sidesLabel(stretch.sides)
-  const amount = copy.reps ? `${copy.reps} reps` : `${stretch.holdSeconds}s hold`
+  // The plan carries its own rep target (rep stretches only), so it matches what the session counts to.
+  const amount = stretch.reps ? `${stretch.reps} reps` : `${stretch.holdSeconds}s hold`
   return (
     <span className="flex flex-wrap gap-1.5">
       <span className="rounded-full bg-sky px-2.5 py-0.5 text-xs font-semibold text-navy">{amount}</span>
@@ -48,7 +48,7 @@ export function PlanView({ plan, insight, compact = false, actions }: PlanViewPr
               <Cat pose={s.id} className="size-11 shrink-0" />
               <span className="min-w-0 flex-1 truncate font-semibold text-foreground">
                 <span className="sr-only">{i + 1}. </span>
-                {STRETCH_COPY[s.id].name}
+                {STRETCHES[s.id].name}
               </span>
               <Meta stretch={s} />
             </li>
@@ -83,7 +83,7 @@ export function PlanView({ plan, insight, compact = false, actions }: PlanViewPr
             </span>
             <Cat pose={s.id} className="size-16 shrink-0" />
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <p className="font-display text-xl leading-tight font-bold text-foreground">{STRETCH_COPY[s.id].name}</p>
+              <p className="font-display text-xl leading-tight font-bold text-foreground">{STRETCHES[s.id].name}</p>
               <p className="text-sm text-muted-foreground">{s.reason}</p>
               <Meta stretch={s} />
             </div>

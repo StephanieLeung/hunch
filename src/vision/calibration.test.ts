@@ -9,7 +9,7 @@ import {
 } from './calibration'
 import type { PostureMetrics } from './metrics'
 
-const base: PostureMetrics = { neckRatio: 1, headSizeRatio: 0.33, shoulderTilt: 0, headTilt: 0, shoulderY: 0.7, earY: 0.4, shoulderWidth: 0.3 }
+const base: PostureMetrics = { neckRatio: 1, headSizeRatio: 0.33, shoulderTilt: 0, headTilt: 0, shoulderY: 0.7, earY: 0.4, noseX: 0.5, shoulderWidth: 0.3 }
 
 describe('median', () => {
   it('works for odd, even and empty', () => {
@@ -43,6 +43,13 @@ describe('summarizeDrift', () => {
     expect(d.metrics.neckRatio.maxDeviation).toBeCloseTo(0.3)
     expect(d.metrics.neckRatio.meanDeviation).toBeCloseTo(0.15)
     expect(d.metrics.headTilt.fractionPast).toBe(0)
+  })
+
+  it('returns zeros, not NaN, for no samples', () => {
+    const d = summarizeDrift([], base)
+    expect(d.samples).toBe(0)
+    expect(d.slouchFraction).toBe(0)
+    expect(d.metrics.neckRatio).toEqual({ meanDeviation: 0, maxDeviation: 0, fractionPast: 0 })
   })
 })
 
@@ -91,8 +98,16 @@ describe('createFrontCalibration', () => {
     feed(cap, base, 0, 300) // 2 usable samples (200, 300)
     expect(feed(cap, null, 400, 700)).toEqual([])
     expect(cap.state).toEqual({ phase: 'upright', remainingMs: 300, samples: 2 })
-    expect(feed(cap, null, 800, 1_000)).toEqual([{ t: 1_000, e: { type: 'failed', samples: 2 } }])
+    expect(feed(cap, null, 800, 1_000)).toEqual([{ t: 1_000, e: { type: 'failed', phase: 'upright', samples: 2 } }])
     expect(cap.state.phase).toBe('failed')
     expect(feed(cap, base, 1_100, 5_000)).toEqual([])
+  })
+
+  it('fails instead of summarizing when the natural phase has too few usable frames', () => {
+    const cap = createFrontCalibration(timing)
+    feed(cap, base, 0, 1_000) // baseline at 1 s
+    feed(cap, base, 1_100, 1_200) // 1 usable sample (1_200), then the user leaves the frame
+    expect(feed(cap, null, 1_300, 3_000)).toEqual([{ t: 3_000, e: { type: 'failed', phase: 'natural', samples: 1 } }])
+    expect(cap.state.phase).toBe('failed')
   })
 })

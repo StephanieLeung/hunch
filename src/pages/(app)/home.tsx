@@ -2,7 +2,7 @@
  * Home hub: the user's next step in the loop (scan → plan → work mode →
  * stretch) and a preview of their plan.
  *
- * Until the profile/plan records exist (feat/coach-api), every user sees the
+ * Until the profile/plan collections exist (src/schemas/), every user sees the
  * new-user state. /ui shows the other stages with mock data.
  */
 

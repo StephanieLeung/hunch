@@ -38,7 +38,7 @@ export function WorkWidget({ status, nextBreakMs, onPauseToggle, onStop, classNa
   const paused = status === 'paused'
   return (
     <section
-      aria-label="Posture Coach work mode"
+      aria-label="Hunch work mode"
       className={cn(
         'flex h-[180px] w-[320px] flex-col overflow-hidden font-sans transition-colors duration-500',
         status === 'slouching' ? 'bg-posture-nudge text-navy' : status === 'good' ? 'bg-sky-field text-ink' : 'bg-muted text-ink',

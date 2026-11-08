@@ -1,5 +1,5 @@
 ---
-name: Posture Coach
+name: Hunch
 description: A free posture coach in the browser, led by a round butter-yellow cat that sits tall when you do.
 colors:
   sky: "#cae1f5"
@@ -141,7 +141,7 @@ components:
     padding: "6px 12px"
 ---
 
-# Design System: Posture Coach
+# Design System: Hunch
 
 ## Overview
 

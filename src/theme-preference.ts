@@ -20,7 +20,7 @@ export type ThemePreference = 'light' | 'dark' | 'system'
 
 export const THEME_PREFERENCES: readonly ThemePreference[] = ['light', 'dark', 'system']
 
-export const THEME_STORAGE_KEY = 'posture-coach:theme'
+export const THEME_STORAGE_KEY = 'hunch:theme'
 
 const DARK_QUERY = '(prefers-color-scheme: dark)'
 

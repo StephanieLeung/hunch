@@ -16,9 +16,6 @@ export function ema(prev: number, next: number, alpha: number): number {
   return prev + alpha * (next - prev)
 }
 
-/** If no frame arrives for tau × this, restart smoothing from the next value. */
-const STALE_FACTOR = 5
-
 export interface MetricsSmoother {
   update(metrics: PostureMetrics, nowMs: number): PostureMetrics
   reset(): void
@@ -32,7 +29,8 @@ export function createMetricsSmoother(tauMs: number = VISION.emaTimeConstantMs):
   return {
     update(m, nowMs) {
       const dt = nowMs - lastMs
-      if (!current || dt > tauMs * STALE_FACTOR) {
+      // After a long gap (no frames), restart from the next value instead of easing from stale data.
+      if (!current || dt > tauMs * VISION.emaStaleFactor) {
         current = { ...m }
       } else {
         const a = emaAlpha(dt, tauMs)

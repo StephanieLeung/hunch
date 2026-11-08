@@ -9,12 +9,9 @@
  *     HTML at `vite build`, so crawlers that do not run JavaScript still get a
  *     real title, description, and canonical URL.
  *
- * Fill `title` and `description` when you design the landing page: a headline
- * with a category descriptor ("Acme | Team task boards") and one plain
- * sentence of about 150 characters. Set `noindex: true` for an app that
- * should stay out of search results (the build allows crawlers to read the
- * noindex directive and publishes no sitemap). Crawler access and training
- * restrictions require separate controls.
+ * Keep `title` as "<name> | <category>" and `description` to one plain
+ * sentence (~150 characters). `noindex: true` would keep the app out of
+ * search results (no sitemap is published then).
  */
 
 import { APP_NAME } from './constants'

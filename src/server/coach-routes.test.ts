@@ -71,7 +71,7 @@ describe('auth', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it.each(['plan', 'tts'])('/%s returns 401 for an anonymous session', async (path) => {
+  it.each(['plan', 'intro', 'summary', 'tts'])('/%s returns 401 for an anonymous session', async (path) => {
     resolveAuth.mockResolvedValue({ userId: 'anon-123', claims: {} } as unknown as VerifyResult)
     const res = await post(path, { text: 'Hello' }, env({ GEMINI_API_KEY: GEMINI_KEY, ELEVENLABS_API_KEY: ELEVEN_KEY, ELEVENLABS_VOICE_ID: VOICE_ID }))
     expect(res.status).toBe(401)

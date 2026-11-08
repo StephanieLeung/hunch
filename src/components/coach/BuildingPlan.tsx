@@ -1,9 +1,9 @@
+import { DISCOMFORT_AREA_LABELS } from '@/server/stretch-library'
 import { Cat } from './Cat'
-import { DISCOMFORT_LABELS } from './stretches'
 import type { DiscomfortArea } from './types'
 
 function areaPhrase(areas: DiscomfortArea[]): string {
-  const names = areas.map((a) => DISCOMFORT_LABELS[a].toLowerCase())
+  const names = areas.map((a) => DISCOMFORT_AREA_LABELS[a])
   if (names.length === 0) return 'your posture'
   if (names.length === 1) return `your ${names[0]}`
   return `your ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`

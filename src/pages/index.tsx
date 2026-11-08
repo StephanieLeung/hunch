@@ -9,7 +9,7 @@
 import { Link } from 'react-router-dom'
 import { Lock } from 'lucide-react'
 import { Seo } from '../components/Seo'
-import { Cat, HoldRing, STRETCH_COPY, STRETCH_IDS } from '../components/coach'
+import { Cat, HoldRing, STRETCHES, STRETCH_IDS } from '../components/coach'
 import { ThemeMenu } from '../components/ThemeToggle'
 import { APP_NAME } from '../constants'
 import { seo } from '../seo'
@@ -207,7 +207,7 @@ export default function Landing() {
               {STRETCH_IDS.map((id) => (
                 <li key={id} className="flex flex-col items-center gap-2 text-center">
                   <Cat pose={id === 'shoulder_shrug' ? 'shrug_up' : id} className="size-32" />
-                  <span className="font-display text-lg leading-tight font-bold">{STRETCH_COPY[id].name}</span>
+                  <span className="font-display text-lg leading-tight font-bold">{STRETCHES[id].name}</span>
                 </li>
               ))}
             </ul>

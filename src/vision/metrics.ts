@@ -42,9 +42,12 @@ export interface PostureMetrics {
   neckRatio: number
   /** ear-to-ear distance ÷ shoulder width. Rises as the head approaches the screen. */
   headSizeRatio: number
-  /** Shoulder line angle from horizontal, degrees. + = the image-right shoulder is lower. */
+  /**
+   * Shoulder line angle from horizontal, degrees. + = the image-right shoulder is lower, which
+   * is the user's LEFT on the unmirrored video (see events.ts for the side convention).
+   */
   shoulderTilt: number
-  /** Ear line angle from horizontal, degrees. + = the image-right ear is lower. */
+  /** Ear line angle from horizontal, degrees. + = the image-right ear (the user's left) is lower. */
   headTilt: number
   /**
    * Shoulder midpoint height in the frame (frame heights, grows downward). Rises when the
@@ -56,6 +59,11 @@ export interface PostureMetrics {
    * separates a shrug (shoulders rise, ears stay) from head-forward (ears drop, shoulders stay).
    */
   earY: number
+  /**
+   * Nose x (aspect-corrected; ear midpoint if the nose isn't visible). Not a slouch signal:
+   * stretches use the change vs baseline to see a sideways lean.
+   */
+  noseX: number
   /**
    * Shoulder width in frame heights. Shrinks when the user reclines away from the camera.
    * The ratios above are divided by it, which is exactly why they can't see reclining.
@@ -71,6 +79,7 @@ export const METRIC_KEYS = [
   'headTilt',
   'shoulderY',
   'earY',
+  'noseX',
   'shoulderWidth',
 ] as const satisfies readonly (keyof PostureMetrics)[]
 
@@ -138,6 +147,7 @@ export function computeMetrics(landmarks: readonly Landmark[], aspect = 1): Post
     headTilt: lineAngleDeg(le, re),
     shoulderY: shoulderMid.y,
     earY: earMid.y,
+    noseX: point(landmarks, LM.nose, aspect)?.x ?? earMid.x,
     shoulderWidth,
   }
 }
