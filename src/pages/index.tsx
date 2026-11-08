@@ -10,6 +10,7 @@ import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { Lock } from 'lucide-react'
 import { Seo } from '../components/Seo'
+import { STACK } from '../components/StackLogos'
 import { Cat, HoldRing, PLAN_STRETCH_IDS, STRETCHES } from '../components/coach'
 import { ThemeMenu } from '../components/ThemeToggle'
 import { APP_NAME } from '../constants'
@@ -88,9 +89,12 @@ function StretchCat() {
 
 const STEPS = [
   { title: 'Scan your posture', body: 'Sit tall for a few seconds. That is your baseline: we measure you against yourself, not some ideal.' },
-  { title: 'Get a plan made for you', body: 'Tell us where it aches. You get three or four stretches, each with a one-line reason.' },
-  { title: 'Work with a gentle nudge', body: 'A tiny window floats on top of your work. Slouch for a while and it nudges you, kindly.' },
-  { title: 'Stretch with a voice coach', body: 'A voice talks you through each stretch while the camera checks your form.' },
+  { title: 'Get a plan made for you', body: 'Tell us where it aches, and Gemini picks three or four stretches for you, each with a one-line reason.' },
+  {
+    title: 'Work with a gentle nudge',
+    body: 'A tiny window floats on top of your work. Slouch for a while and it nudges you, kindly. After about ten minutes, your plan is retuned to how you actually sat.',
+  },
+  { title: 'Stretch with a voice coach', body: 'An ElevenLabs voice talks you through each stretch while the camera checks your form.' },
 ]
 
 export default function Landing() {
@@ -223,9 +227,9 @@ export default function Landing() {
             <div className="flex flex-col gap-4">
               <h2 className="text-5xl leading-[0.95] font-extrabold text-butter sm:text-6xl">Your video never leaves this laptop.</h2>
               <p className="max-w-xl text-lg text-sky">
-                Pose detection runs right here in your browser, so it keeps working on bad Wi-Fi. Nothing from your
-                camera is uploaded or recorded. We keep a few numbers, measured against your own upright posture, and
-                that&apos;s it.
+                Pose detection runs right here in your browser with MediaPipe, so nothing from your camera is uploaded
+                or recorded, and it keeps working on bad Wi-Fi. All we keep is a few numbers, measured against your own
+                upright posture. Gemini only ever sees those numbers, never a picture.
               </p>
             </div>
             <div className="relative flex flex-col items-start sm:flex-row sm:items-end">
@@ -244,7 +248,10 @@ export default function Landing() {
                     </div>
                   ))}
                 </dl>
-                <p className="mt-2 text-sm text-muted-foreground">Example values. No pictures, no video, ever.</p>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Example values. No pictures, no video, ever. Saved in your browser, or in your DeepSpace account if you
+                  sign in.
+                </p>
               </figure>
             </div>
           </div>
@@ -260,8 +267,22 @@ export default function Landing() {
               Start your posture scan
             </Link>
           </div>
-          <footer className="border-t-2 border-ink/10 px-4 py-6 text-center text-sm">
-            {APP_NAME}: a free posture coach for people who sit at a desk all day.
+          <footer className="border-t-2 border-ink/10 px-4 py-8 sm:px-8">
+            <div className="mx-auto flex w-full max-w-7xl flex-col items-center gap-6">
+              <h2 className="font-sans text-sm font-semibold">Built with</h2>
+              <ul className="grid grid-cols-2 gap-x-8 gap-y-5 sm:flex sm:flex-wrap sm:justify-center sm:gap-x-12">
+                {STACK.map((tool) => (
+                  <li key={tool.name} className="flex items-center gap-3">
+                    <span className="size-7 shrink-0">{tool.logo}</span>
+                    <span className="flex flex-col">
+                      <span className="font-display text-lg leading-tight font-bold">{tool.name}</span>
+                      <span className="text-sm text-ink/80">{tool.role}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-center text-sm">{APP_NAME}: a free posture coach for people who sit at a desk all day.</p>
+            </div>
           </footer>
         </section>
       </div>
