@@ -46,11 +46,44 @@ export interface PostureMetrics {
   shoulderTilt: number
   /** Ear line angle from horizontal, degrees. + = the image-right ear is lower. */
   headTilt: number
-  /** Shoulder width in frame heights (sanity check, not a slouch signal). */
+  /**
+   * Shoulder midpoint height in the frame (frame heights, grows downward). Rises when the
+   * user sinks into the chair. Compared to baseline relative to baseline shoulder width.
+   */
+  shoulderY: number
+  /**
+   * Ear midpoint height in the frame (frame heights, grows downward). With shoulderY it
+   * separates a shrug (shoulders rise, ears stay) from head-forward (ears drop, shoulders stay).
+   */
+  earY: number
+  /**
+   * Shoulder width in frame heights. Shrinks when the user reclines away from the camera.
+   * The ratios above are divided by it, which is exactly why they can't see reclining.
+   */
   shoulderWidth: number
 }
 
-export const METRIC_KEYS = ['neckRatio', 'headSizeRatio', 'shoulderTilt', 'headTilt'] as const
+/** Every PostureMetrics field, in display order. */
+export const METRIC_KEYS = [
+  'neckRatio',
+  'headSizeRatio',
+  'shoulderTilt',
+  'headTilt',
+  'shoulderY',
+  'earY',
+  'shoulderWidth',
+] as const satisfies readonly (keyof PostureMetrics)[]
+
+export function isMetricKey(k: string): k is keyof PostureMetrics {
+  return (METRIC_KEYS as readonly string[]).includes(k)
+}
+
+/** Builds a PostureMetrics by computing every field, so adding a metric needs no edits elsewhere. */
+export function mapMetrics(fn: (key: keyof PostureMetrics) => number): PostureMetrics {
+  const out = {} as PostureMetrics
+  for (const k of METRIC_KEYS) out[k] = fn(k)
+  return out
+}
 
 export function isVisible(
   lm: Landmark | undefined,
@@ -103,6 +136,8 @@ export function computeMetrics(landmarks: readonly Landmark[], aspect = 1): Post
     headSizeRatio: dist(le, re) / shoulderWidth,
     shoulderTilt: lineAngleDeg(ls, rs),
     headTilt: lineAngleDeg(le, re),
+    shoulderY: shoulderMid.y,
+    earY: earMid.y,
     shoulderWidth,
   }
 }

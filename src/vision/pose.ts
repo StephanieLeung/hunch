@@ -79,18 +79,20 @@ export interface PoseFrame {
 }
 
 /**
- * Runs detection on each new video frame (capped at VISION.maxFps) until the
- * returned stop function is called.
+ * Runs detection on each new video frame until the returned stop function is
+ * called. Capped at `maxFps` (default VISION.maxFps; work mode passes
+ * VISION.workModeMaxFps).
  */
 export function startPoseLoop(
   video: HTMLVideoElement,
   landmarker: PoseLandmarker,
   onFrame: (frame: PoseFrame) => void,
+  { maxFps = VISION.maxFps }: { maxFps?: number } = {},
 ): () => void {
   let stopped = false
   let lastTs = 0
   let fps = 0
-  const minInterval = 1000 / VISION.maxFps
+  const minInterval = 1000 / maxFps
 
   // Use the video's own window so the loop follows the element into a PiP window.
   const schedule = () => {
