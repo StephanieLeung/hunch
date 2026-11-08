@@ -13,6 +13,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { AuthOverlay, useAuthProfileReady, signOut } from 'deepspace'
 import { ChevronDown, LogOut, Menu, X } from 'lucide-react'
 import { APP_NAME } from '../constants'
+import { Cat } from './coach/Cat'
 import type { Role } from '../constants'
 import { nav } from '../nav'
 import { cn } from '../lib/utils'
@@ -58,8 +59,8 @@ export default function Navigation() {
         to={item.path}
         aria-current={active ? 'page' : undefined}
         className={cn(
-          'px-3 py-1.5 text-sm',
-          active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+          'rounded-full px-3 py-1.5 text-sm font-semibold outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-navy/45',
+          active ? 'bg-sky text-foreground' : 'text-muted-foreground hover:text-foreground',
         )}
       >
         {item.label}
@@ -70,8 +71,12 @@ export default function Navigation() {
   return (
     <>
       <nav data-testid="app-navigation" className="border-b border-border bg-background">
-        <div className="mx-auto flex h-12 max-w-7xl items-center gap-4 px-4">
-          <Link to="/home" className="text-sm font-semibold text-foreground">
+        <div className="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4">
+          <Link
+            to="/home"
+            className="flex items-center gap-2 rounded-full font-display text-lg font-bold text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-navy/45"
+          >
+            <Cat pose="tall" className="size-8" />
             {APP_NAME}
           </Link>
 
@@ -136,7 +141,7 @@ export default function Navigation() {
             <button
               data-testid="nav-sign-in-button"
               onClick={() => setShowAuthModal(true)}
-              className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90"
+              className="rounded-full border-2 border-navy bg-primary px-4 py-1.5 text-sm font-semibold text-primary-foreground outline-none hover:bg-[#ff96d3] focus-visible:ring-[3px] focus-visible:ring-navy/45"
             >
               Sign in
             </button>

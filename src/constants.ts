@@ -1,5 +1,5 @@
-/** App name — replaced by the CLI during scaffolding */
-export const APP_NAME = 'my-app'
+/** Display name. "Posture Coach" is a working name: rename it here only. */
+export const APP_NAME = 'Posture Coach'
 
 /** Immutable app identity — data scope keys to this, so renames never
  *  strand your records.
