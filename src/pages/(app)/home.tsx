@@ -75,9 +75,14 @@ function SignedInHome({ firstName }: { firstName?: string }) {
         </Link>
       }
       planActions={
-        <Link to="/scan" className={buttonVariants({ variant: 'link' })}>
-          Redo your scan
-        </Link>
+        <>
+          <Link to="/session" className={buttonVariants({ variant: 'outline' })}>
+            Stretch now
+          </Link>
+          <Link to="/scan" className={buttonVariants({ variant: 'link' })}>
+            Redo your scan
+          </Link>
+        </>
       }
     />
   )
