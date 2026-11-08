@@ -11,6 +11,21 @@
 export const ELEVENLABS_MODEL_ID = 'eleven_flash_v2_5'
 export const ELEVENLABS_OUTPUT_FORMAT = 'mp3_44100_128'
 
+/**
+ * Delivery for every line: a calm, unhurried coach.
+ * - speed: 1 = normal; 0.7–1.2 allowed. Slightly slower reads as relaxed.
+ * - stability: higher = steadier, less dramatic swings in pitch and energy.
+ * - similarity_boost: how closely to stick to the original voice (ElevenLabs default 0.75).
+ * - style: style exaggeration; 0 keeps it natural.
+ * Changing these regenerates every static line (the generator hashes them).
+ */
+export const VOICE_SETTINGS = {
+  stability: 0.65,
+  similarity_boost: 0.75,
+  style: 0,
+  speed: 0.9,
+} as const
+
 /** Longest text /api/coach/tts accepts; the intro and summary are 1–3 sentences. */
 export const TTS_MAX_CHARS = 600
 
@@ -45,7 +60,7 @@ export async function synthesizeSpeech({
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'xi-api-key': apiKey, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
-    body: JSON.stringify({ text, model_id: modelId }),
+    body: JSON.stringify({ text, model_id: modelId, voice_settings: VOICE_SETTINGS }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   })
   if (!res.ok) {

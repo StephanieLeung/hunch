@@ -3,8 +3,8 @@
  * public/audio/<id>.mp3 via ElevenLabs. Commit the audio and the manifest.
  *
  * Only lines that are new or changed are generated: public/audio/manifest.json
- * records a hash of (text, voice, model) per ID, so re-running costs nothing
- * unless a line's text, the voice or the model changed.
+ * records a hash of (text, voice, model, voice settings) per ID, so re-running costs nothing
+ * unless a line's text, the voice, the model or VOICE_SETTINGS changed.
  *
  *   npm run voice:generate              generate new/changed lines
  *   npm run voice:generate -- --dry-run show what would be generated and the character cost
@@ -18,7 +18,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { ELEVENLABS_MODEL_ID, synthesizeSpeech } from '../src/server/elevenlabs.ts'
+import { ELEVENLABS_MODEL_ID, synthesizeSpeech, VOICE_SETTINGS } from '../src/server/elevenlabs.ts'
 
 const LINES_PATH = 'src/voice/voice-lines.json'
 const AUDIO_DIR = 'public/audio'
@@ -33,7 +33,10 @@ const dryRun = args.has('--dry-run')
 const force = args.has('--force')
 
 function lineHash(text: string, voiceId: string): string {
-  return createHash('sha256').update(`${ELEVENLABS_MODEL_ID}\n${voiceId}\n${text}`).digest('hex').slice(0, 16)
+  return createHash('sha256')
+    .update(`${ELEVENLABS_MODEL_ID}\n${voiceId}\n${JSON.stringify(VOICE_SETTINGS)}\n${text}`)
+    .digest('hex')
+    .slice(0, 16)
 }
 
 async function readJson<T>(path: string, fallback: T): Promise<T> {

@@ -5,7 +5,7 @@ import { computeMetrics, type PostureMetrics } from './metrics'
 import { createSlouchDetector, deviations, slouchReasons } from './slouch'
 import { makePose } from './test-helpers'
 
-const base: PostureMetrics = { neckRatio: 1, headSizeRatio: 0.33, shoulderTilt: 0, headTilt: 0, shoulderY: 0.7, earY: 0.4, shoulderWidth: 0.3 }
+const base: PostureMetrics = { neckRatio: 1, headSizeRatio: 0.33, shoulderTilt: 0, headTilt: 0, shoulderY: 0.7, earY: 0.4, noseX: 0.5, shoulderWidth: 0.3 }
 const good = base
 const bad: PostureMetrics = { ...base, neckRatio: 0.8 } // 20% drop
 const borderline: PostureMetrics = { ...base, neckRatio: 0.89 } // 11%: under 12% but over 0.8 × 12%

@@ -91,11 +91,118 @@ export const VISION = {
     recoverMs: demo(3_000, 1_500),
   },
 
+  /**
+   * Stretch detection. Distances are in BASELINE shoulder widths (camera-distance independent),
+   * angles in degrees relative to the baseline, unless a comment says otherwise.
+   */
+  stretches: {
+    /** Raw "in position" must hold this long to count as in (debounce: no flicker). */
+    enterMs: 300,
+    /** Raw "out of position" must hold this long to count as out (forgives a wobble). */
+    exitMs: 600,
+    /** Stay out of position this long before the first correction plays. */
+    correctionDelayMs: 1_500,
+    /** Minimum gap between any two correction lines (CLAUDE.md: ≥ 4 s). */
+    correctionCooldownMs: 4_000,
+    /** Minimum gap before repeating the SAME correction line. */
+    sameCorrectionCooldownMs: 8_000,
+    /** A frame gap longer than this credits only this much hold time (a stalled loop can't finish a hold). */
+    maxCreditGapMs: 250,
+    /** Without a calibrated baseline, the runner captures this many frames at the start as "rest". */
+    restSamples: 10,
+
+    neckTilt: {
+      /** Head tilt toward the target side, vs baseline, to count as in position. Loosened from 15 after testing. */
+      minTiltDeg: 12,
+      /** Tilting this far the WRONG way triggers neck_tilt.wrong_side. */
+      wrongSideDeg: 8,
+      /** Shoulders must stay level (vs baseline) and not shrug: the classic cheat. */
+      maxShoulderTiltDeg: 8,
+      maxShrug: 0.08,
+    },
+    chestOpener: {
+      /**
+       * Elbow-to-elbow distance ÷ baseline shoulder width. Elbows pointing forward read ~1,
+       * half-open ~1.4, fully open and drawn back ~1.8–2.2. 1.5 let half-open elbows count.
+       */
+      minElbowSpread: 1.8,
+      /** EACH elbow must sit at least this far outside its own shoulder, so one lagging arm fails. */
+      minElbowOut: 0.3,
+      /** How far an elbow may sit BELOW its shoulder (baseline shoulder widths). */
+      maxElbowDrop: 0.25,
+      /**
+       * Depth check: elbows must not be in front of the shoulders. Uses MediaPipe z (smaller =
+       * closer to the camera), which is noisy, so it's a loose bound: an elbow may be at most
+       * this far in front of its shoulder (shoulder widths). Set useDepth false if it flickers.
+       */
+      useDepth: true,
+      maxElbowForward: 0.25,
+    },
+    sideReach: {
+      /** Head (nose) shift toward the lean side, vs baseline. Shoulder tilt is unreliable: raising the arm lifts that shoulder. */
+      minLean: 0.2,
+      /**
+       * An overhead arm often leaves the top of the frame. MediaPipe still estimates those points
+       * (low visibility, y can go below 0), so an elbow/wrist at least this visible counts when its
+       * estimate is above the head. Arms hanging out of the BOTTOM of the frame estimate y > 1, so
+       * they never pass. 0 = trust any estimate.
+       */
+      offscreenMinVisibility: 0.05,
+      /** Also counts as "arm up": a visible elbow at least this far above its shoulder (baseline shoulder widths), even if still below the ears. */
+      minElbowAboveShoulder: 0.6,
+    },
+    crossBody: {
+      /** How far the wrist travels from the body midline to the opposite shoulder (1 = level with it). */
+      minCross: 0.6,
+      /** Lowest the wrist may be below the shoulder line (baseline shoulder widths). */
+      maxWristBelow: 0.8,
+      maxShrug: 0.08,
+    },
+    /**
+     * Shoulder rolls, tracked as a circle on two axes:
+     * - up/down: the shoulderShrug deviation (fraction of shoulder width)
+     * - back/forward: shoulder width change vs rest. Measured on camera during rolls it ranged
+     *   about +0.01 to −0.10, but plain shrugs move it too (width narrows as shoulders rise),
+     *   so neither direction nor size works. What differs is timing: see minLoop.
+     * A rep = rise past `up` along a loop (not a line), then return below `down`.
+     * Set requireRoll false to count plain up-down shrugs.
+     */
+    shoulderShrug: {
+      /** Rise that counts as "up". A deliberate shrug is far bigger than the 5% slouch threshold. */
+      up: 0.12,
+      /** Back below this = the circle is complete (hysteresis gap avoids double counts). */
+      down: 0.04,
+      /** Started a rep (rose past this) but never reached `up`: "lift higher". */
+      partial: 0.06,
+      /**
+       * Roll vs shrug by SHAPE, not size. Plot (height, width) over one cycle:
+       * - a shrug goes up and back down the same line (width narrows as the shoulders rise and
+       *   widens as they drop: on camera that swing was > 0.05 too, so size can't separate them)
+       * - a roll traces a loop (width changes out of step with height)
+       * `loop` = enclosed area ÷ bounding-box area: ~0 for a line, ~0.5 for a triangle,
+       * ~0.79 for an ellipse. Tune on /debug: watch `loop` for a few shrugs vs rolls.
+       */
+      minLoop: 0.3,
+      /** The width must move at least this much in the cycle, or `loop` is just noise. */
+      minWidthRange: 0.03,
+      /**
+       * false = any up-then-down counts as a rep (plain shrugs and rolls alike). Turned off after
+       * testing: shrugs should count too. true = only rolls count (by loop shape, see minLoop).
+       */
+      requireRoll: false,
+      /** Light EMA on both axes inside the counter so single-frame noise can't fake a phase. */
+      smoothingMs: 150,
+    },
+  },
+
   debug: {
     /** How often the debug page re-renders its readouts. */
     readoutIntervalMs: 100,
     fixtureRecordMs: 5_000,
     maxEventLog: 20,
+    /** Stretch test on /debug: hold length and rep target (real sessions take these from the plan). */
+    stretchHoldMs: demo(20_000, 8_000),
+    stretchTargetReps: demo(10, 3),
     /** Background test: detection must keep up while the main tab is hidden (PiP open). */
     background: {
       /** How long the main tab must stay hidden for the test to count (CLAUDE.md: 10 min). */

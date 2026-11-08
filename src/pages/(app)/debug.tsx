@@ -35,6 +35,16 @@ import {
 } from '@/vision/pose'
 import { createSlouchDetector, type Baseline, type SlouchDetector } from '@/vision/slouch'
 import { createMetricsSmoother } from '@/vision/smoothing'
+import {
+  createStretchRunner,
+  STRETCH_DETECTORS,
+  ENABLED_STRETCH_IDS,
+  type Side,
+  type StretchRunner,
+  type StretchRunnerState,
+  type VisionStretchId,
+} from '@/vision/stretches'
+import voiceLines from '@/voice/voice-lines.json'
 import { currentPipWindow, isPipSupported, openPipWindow } from '@/workmode/pip'
 
 type Status = 'idle' | 'loading' | 'running' | 'error'
@@ -87,6 +97,17 @@ const EMPTY_READOUT: Readout = {
   recordingMs: null,
 }
 
+/**
+ * Debug only (the real player is src/voice/player.ts): plays the pre-generated ElevenLabs
+ * clip public/audio/<id>.mp3, falling back to the free browser voice if it's missing.
+ */
+function playLine(id: string, text: string) {
+  const speakFallback = () => window.speechSynthesis?.speak(new SpeechSynthesisUtterance(text))
+  const audio = new Audio(`/audio/${id}.mp3`)
+  audio.addEventListener('error', speakFallback, { once: true })
+  audio.play().catch(speakFallback)
+}
+
 function downloadJson(name: string, data: unknown) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }))
   const a = document.createElement('a')
@@ -115,6 +136,9 @@ export default function VisionDebugPage() {
   // Loop state lives in refs so the per-frame callback never goes stale.
   const smootherRef = useRef(createMetricsSmoother())
   const detectorRef = useRef<SlouchDetector | null>(null)
+  const baselineRef = useRef<Baseline | null>(null)
+  const stretchRunnerRef = useRef<StretchRunner | null>(null)
+  const speakRef = useRef(true)
   const captureRef = useRef<FrontCalibration | null>(null)
   const recordingRef = useRef<Recording | null>(null)
   const lastReadoutRef = useRef(0)
@@ -127,6 +151,11 @@ export default function VisionDebugPage() {
   const [drift, setDrift] = useState<DriftSummary | null>(null)
   const [events, setEvents] = useState<{ at: string; event: VisionEvent }[]>([])
   const [fixtureLabel, setFixtureLabel] = useState('upright')
+  const [stretchId, setStretchId] = useState<VisionStretchId>('neck_tilt')
+  const [stretchSide, setStretchSide] = useState<Side>('left')
+  const [stretchState, setStretchState] = useState<StretchRunnerState | null>(null)
+  const [stretchEvents, setStretchEvents] = useState<{ at: string; text: string }[]>([])
+  const [speak, setSpeak] = useState(true)
   const [pipOpen, setPipOpen] = useState(false)
   const [hiddenNow, setHiddenNow] = useState<HiddenRun | null>(null)
   const [runs, setRuns] = useState<BackgroundRun[]>([])
@@ -164,20 +193,65 @@ export default function VisionDebugPage() {
   }, [])
 
   function applyBaseline(b: Baseline | null) {
+    baselineRef.current = b
     detectorRef.current = b ? createSlouchDetector(b) : null
     setBaseline(b)
+  }
+
+  /** Runs the stretch test for this frame; returns whether the skeleton should show "in position". */
+  function updateStretch(frame: PoseFrame): boolean | null {
+    const runner = stretchRunnerRef.current
+    if (!runner) return null
+    const evs = runner.update(frame.landmarks, frame.aspect, frame.timestampMs)
+    if (evs.length) {
+      const at = new Date().toLocaleTimeString()
+      const lines = evs.map((e) => {
+        if (e.type === 'correction') {
+          const line = (voiceLines as Record<string, string>)[e.correctionId] ?? ''
+          if (speakRef.current && line) playLine(e.correctionId, line)
+          return { at, text: `correction ${e.correctionId}: "${line}"` }
+        }
+        if (e.type === 'rep') return { at, text: `rep ${e.count}` }
+        return { at, text: e.type }
+      })
+      setStretchEvents((prev) => [...lines.reverse(), ...prev].slice(0, VISION.debug.maxEventLog))
+    }
+    return runner.state.ready ? runner.state.inPosition : null
+  }
+
+  function startStretch() {
+    const stretch = STRETCH_DETECTORS[stretchId]
+    stretchRunnerRef.current = createStretchRunner({
+      stretch,
+      side: stretch.sided ? stretchSide : null,
+      holdMs: VISION.debug.stretchHoldMs,
+      targetReps: VISION.debug.stretchTargetReps,
+      // Without a calibration, the runner captures rest from the first frames: sit neutral when you press Start.
+      baseline: baselineRef.current,
+    })
+    setStretchEvents([])
+    setStretchState(stretchRunnerRef.current.state)
+  }
+
+  function stopStretch() {
+    stretchRunnerRef.current = null
+    window.speechSynthesis?.cancel()
+    setStretchState(null)
   }
 
   function onFrame(frame: PoseFrame) {
     const now = frame.timestampMs
     statsRef.current.frame(now)
+    const stretchIn = updateStretch(frame)
     const canvas = canvasRef.current
     const video = videoRef.current
     if (canvas && video) {
       if (canvas.width !== video.videoWidth) canvas.width = video.videoWidth
       if (canvas.height !== video.videoHeight) canvas.height = video.videoHeight
       const ctx = canvas.getContext('2d')
-      if (ctx) drawSkeleton(ctx, frame.landmarks)
+      // During a stretch test: green = in position, orange = not yet.
+      const color = stretchIn === null ? undefined : stretchIn ? '#22c55e' : '#f97316'
+      if (ctx) drawSkeleton(ctx, frame.landmarks, { color })
     }
 
     const rec = recordingRef.current
@@ -223,6 +297,7 @@ export default function VisionDebugPage() {
 
     if (now - lastReadoutRef.current >= VISION.debug.readoutIntervalMs) {
       lastReadoutRef.current = now
+      if (stretchRunnerRef.current) setStretchState(stretchRunnerRef.current.state)
       const c = captureRef.current?.state
       const st = detector?.state
       setReadout({
@@ -310,6 +385,7 @@ export default function VisionDebugPage() {
     streamRef.current = null
     captureRef.current = null
     recordingRef.current = null
+    stopStretch()
     setStatus('idle')
     setReadout(EMPTY_READOUT)
   }
@@ -447,6 +523,107 @@ export default function VisionDebugPage() {
                 </li>
               ))}
             </ul>
+          </section>
+
+          <section className="flex flex-col gap-2 rounded-lg border p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-semibold">Stretch test</h2>
+              <select
+                className="rounded-md border bg-background px-2 py-1 text-sm"
+                value={stretchId}
+                onChange={(e) => setStretchId(e.target.value as VisionStretchId)}
+                disabled={!!stretchState}
+              >
+                {ENABLED_STRETCH_IDS.map((id) => (
+                  <option key={id} value={id}>
+                    {id}
+                  </option>
+                ))}
+              </select>
+              {STRETCH_DETECTORS[stretchId].sided && (
+                <select
+                  className="rounded-md border bg-background px-2 py-1 text-sm"
+                  value={stretchSide}
+                  onChange={(e) => setStretchSide(e.target.value as Side)}
+                  disabled={!!stretchState}
+                >
+                  <option value="left">left</option>
+                  <option value="right">right</option>
+                </select>
+              )}
+              {stretchState ? (
+                <Button size="sm" variant="outline" className="ml-auto" onClick={stopStretch}>
+                  Stop
+                </Button>
+              ) : (
+                <Button size="sm" className="ml-auto" onClick={startStretch} disabled={!running}>
+                  Start
+                </Button>
+              )}
+            </div>
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={speak}
+                onChange={(e) => {
+                  setSpeak(e.target.checked)
+                  speakRef.current = e.target.checked
+                }}
+              />
+              Speak corrections (ElevenLabs clips, browser voice if missing)
+            </label>
+            {!baseline && (
+              <p className="text-xs text-muted-foreground">
+                No calibration: sit neutral when you press Start, the first frames become the reference.
+              </p>
+            )}
+            {stretchState && (
+              <>
+                <div className="h-2 overflow-hidden rounded bg-muted">
+                  <div
+                    className={`h-full transition-[width] ${stretchState.inPosition ? 'bg-green-500' : 'bg-orange-500'}`}
+                    style={{
+                      width: `${
+                        STRETCH_DETECTORS[stretchId].kind === 'reps'
+                          ? (stretchState.reps / stretchState.targetReps) * 100
+                          : (stretchState.heldMs / stretchState.holdMs) * 100
+                      }%`,
+                    }}
+                  />
+                </div>
+                <p className="font-mono text-xs">
+                  {!stretchState.ready
+                    ? 'capturing rest…'
+                    : stretchState.done
+                      ? 'DONE'
+                      : stretchState.inPosition
+                        ? 'IN POSITION'
+                        : 'out of position'}
+                  {STRETCH_DETECTORS[stretchId].kind === 'reps'
+                    ? ` · reps ${stretchState.reps}/${stretchState.targetReps}`
+                    : ` · held ${(stretchState.heldMs / 1000).toFixed(1)}s / ${(stretchState.holdMs / 1000).toFixed(0)}s`}
+                  {stretchState.level !== null && ` · level ${(stretchState.level * 100).toFixed(1)}%`}
+                </p>
+                {stretchState.failing.length > 0 && (
+                  <p className="font-mono text-xs text-orange-500">failing: {stretchState.failing.join(', ')}</p>
+                )}
+                {stretchState.measures && (
+                  // Live raw measurements: compare against VISION.stretches.<stretch> in src/vision/config.ts.
+                  <p className="font-mono text-xs text-muted-foreground">
+                    {Object.entries(stretchState.measures)
+                      .map(([k, v]) => `${k} ${Number.isFinite(v) ? v.toFixed(2) : '—'}`)
+                      .join(' · ')}
+                  </p>
+                )}
+                <ul className="max-h-32 overflow-auto font-mono text-xs">
+                  {stretchEvents.map((e, i) => (
+                    <li key={i}>
+                      {e.at} {e.text}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
           </section>
 
           <section className="flex flex-col gap-2 rounded-lg border p-3">
