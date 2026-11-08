@@ -100,6 +100,11 @@ function WorkMode({ baseline, profile }: { baseline: Baseline; profile: ProfileD
   // Say so when the plan is rebuilt: in the widget (where the user is looking), on this page,
   // and as a notification (this tab is usually hidden).
   const [planJustUpdated, setPlanJustUpdated] = useState(false)
+  // Read by the delayed scroll below, which mustn't re-run (and re-announce) when these change.
+  const holdScrollRef = useRef(false)
+  useEffect(() => {
+    holdScrollRef.current = inline || work.breakDue
+  }, [inline, work.breakDue])
   useEffect(() => {
     if (personalized.status !== 'done') return
     setPlanJustUpdated(true)
@@ -108,13 +113,14 @@ function WorkMode({ baseline, profile }: { baseline: Baseline; profile: ProfileD
     const close = showNotification('Your plan is updated', {
       body: personalized.insight ?? 'Hunch tailored your stretches to how you sat.',
       tag: 'hunch-plan',
-      onClick: () => document.getElementById('work-report')?.scrollIntoView({ behavior: 'smooth' }),
+      onClick: () => scrollToId('work-report', 'start'),
     })
-    // Bring the before/after into view on this page too, for whoever looks back at it.
-    const scroll = window.setTimeout(
-      () => document.getElementById('work-report')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-      150,
-    )
+    // Bring the before/after into view on this page too, for whoever looks back at it. Not when
+    // the widget is inline on this page (it would scroll out of view), or while the break call
+    // at the top is up.
+    const scroll = window.setTimeout(() => {
+      if (!holdScrollRef.current) scrollToId('work-report', 'start')
+    }, 150)
     const t = window.setTimeout(() => setPlanJustUpdated(false), WORK_MODE.planNoticeMs)
     return () => {
       window.clearTimeout(scroll)
@@ -122,6 +128,10 @@ function WorkMode({ baseline, profile }: { baseline: Baseline; profile: ProfileD
       close()
     }
   }, [personalized.status, personalized.insight, voice])
+  useEffect(() => {
+    if (work.breakDue && !inline) scrollToId('break-title', 'nearest')
+  }, [work.breakDue, inline])
+
   const widgetNotice: WidgetNotice | undefined =
     personalized.status === 'building'
       ? { kind: 'working', text: 'Tailoring your plan…' }
@@ -283,8 +293,8 @@ function WorkMode({ baseline, profile }: { baseline: Baseline; profile: ProfileD
       )}
 
       {active && work.breakDue && (
-        // The break call: a butter field (coach speech) with the cat already mid-stretch. Its two
-        // buttons are the only actions while it's up.
+        // The break call: a butter field (coach speech) with the cat already mid-stretch. Its
+        // "Start stretching" is the page's one pink button while it's up.
         <section
           className="flex flex-col items-center gap-6 rounded-[2rem] border-2 border-navy bg-butter px-6 py-8 text-center text-navy sm:flex-row sm:px-8 sm:text-left"
           role="status"
@@ -296,7 +306,10 @@ function WorkMode({ baseline, profile }: { baseline: Baseline; profile: ProfileD
               <h2 id="break-title" className="text-4xl leading-none font-extrabold text-navy sm:text-5xl">
                 Time for a stretch break
               </h2>
-              <p className="text-lg text-navy">A couple of minutes, coached by voice. Your plan is ready.</p>
+              <p className="text-lg text-navy">
+                A couple of minutes, coached by voice.{' '}
+                {personalized.status === 'building' ? "We're just finishing your plan." : 'Your plan is ready.'}
+              </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <Button size="lg" onClick={startBreak}>
@@ -345,24 +358,24 @@ function WorkMode({ baseline, profile }: { baseline: Baseline; profile: ProfileD
 
           {inline && <div className="w-fit overflow-hidden rounded-2xl border-2 border-border">{widget}</div>}
 
-          {/* While the break call is up, its two buttons are the only actions on the page. */}
-          {!work.breakDue && (
-            <div className="flex flex-wrap justify-end gap-3">
-              <Button variant="ghost" className="mr-auto" aria-pressed={cameraOn} onClick={toggleCamera}>
-                {cameraOn ? <VideoOff aria-hidden /> : <Video aria-hidden />}
-                {cameraOn ? 'Hide camera' : 'Show camera'}
-              </Button>
-              <Button variant="ghost" onClick={stop}>
-                Stop
-              </Button>
-              <Button variant="outline" onClick={togglePause} disabled={work.phase === 'starting'}>
-                {work.phase === 'paused' ? 'Resume' : 'Pause'}
-              </Button>
+          <div className="flex flex-wrap justify-end gap-3">
+            <Button variant="ghost" className="mr-auto" aria-pressed={cameraOn} onClick={toggleCamera}>
+              {cameraOn ? <VideoOff aria-hidden /> : <Video aria-hidden />}
+              {cameraOn ? 'Hide camera' : 'Show camera'}
+            </Button>
+            <Button variant="ghost" onClick={stop}>
+              Stop
+            </Button>
+            <Button variant="outline" onClick={togglePause} disabled={work.phase === 'starting'}>
+              {work.phase === 'paused' ? 'Resume' : 'Pause'}
+            </Button>
+            {/* While the break call is up, its "Start stretching" is the pink button. */}
+            {!work.breakDue && (
               <Button onClick={startBreak} disabled={work.phase === 'starting'}>
                 Stretch now
               </Button>
-            </div>
-          )}
+            )}
+          </div>
 
           {DEBUG_OVERLAY && (
             <p className="text-xs text-muted-foreground">
@@ -405,6 +418,7 @@ function WorkMode({ baseline, profile }: { baseline: Baseline; profile: ProfileD
             minutesLabel={formatMinutes(report.trackedMs)}
             before={personalized.before}
             after={personalized.status === 'done' ? personalized.plan : null}
+            insight={personalized.status === 'done' ? personalized.insight : undefined}
           />
         </div>
       ) : null}
@@ -414,7 +428,7 @@ function WorkMode({ baseline, profile }: { baseline: Baseline; profile: ProfileD
       )}
 
       {error && (
-        <p className="text-sm text-destructive" role="alert">
+        <p className="text-base text-destructive" role="alert">
           {error}
         </p>
       )}
@@ -465,6 +479,12 @@ function PlanRebuilding() {
       </div>
     </div>
   )
+}
+
+/** Scrolls an element into view, without the glide for people who asked for reduced motion. */
+function scrollToId(id: string, block: ScrollLogicalPosition) {
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  document.getElementById(id)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block })
 }
 
 function Card({ children }: { children: ReactNode }) {

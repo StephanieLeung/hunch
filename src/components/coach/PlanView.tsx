@@ -44,14 +44,19 @@ export function PlanView({ plan, insight, insightNote, compact = false, actions 
     return (
       <div className="flex flex-col gap-3">
         <ol
-          className="flex max-h-72 flex-col divide-y divide-border overflow-y-auto overscroll-contain pr-1"
+          className="@container flex max-h-72 flex-col divide-y divide-border overflow-y-auto overscroll-contain pr-1"
           tabIndex={0}
           aria-label="Stretches in your plan"
         >
           {plan.stretches.map((s, i) => (
-            <li key={s.id} className="animate-rise flex items-center gap-3 py-2.5" style={{ '--i': i } as CSSProperties}>
-              <Cat pose={s.id} className="size-11 shrink-0" />
-              <span className="min-w-0 flex-1 truncate font-semibold text-foreground">
+            // Narrow (a phone): the chips go under the name instead of squeezing it to "Nec…".
+            <li
+              key={s.id}
+              className="animate-rise grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 py-2.5 @sm:grid-cols-[auto_minmax(0,1fr)_auto]"
+              style={{ '--i': i } as CSSProperties}
+            >
+              <Cat pose={s.id} className="row-span-2 size-11 shrink-0 @sm:row-span-1" />
+              <span className="min-w-0 font-semibold text-foreground">
                 <span className="sr-only">{i + 1}. </span>
                 {STRETCHES[s.id].name}
               </span>

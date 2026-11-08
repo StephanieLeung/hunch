@@ -64,9 +64,17 @@ export default function SettingsPage() {
       </section>
 
       <section aria-labelledby="account-title" className={SECTION}>
-        <h2 id="account-title" className={HEADING}>
-          Your account
-        </h2>
+        <div className="flex flex-col gap-1">
+          <h2 id="account-title" className={HEADING}>
+            Your account
+          </h2>
+          {!isSignedIn && (
+            <p className="max-w-prose text-muted-foreground">
+              You&apos;re using {APP_NAME} without an account, so your scan and plan are saved in this browser only.
+              Sign in to keep them on any device. What you&apos;ve done so far comes with you.
+            </p>
+          )}
+        </div>
 
         {isSignedIn ? (
           <>
@@ -87,15 +95,9 @@ export default function SettingsPage() {
             </div>
           </>
         ) : (
-          <>
-            <p className="max-w-prose text-muted-foreground">
-              You&apos;re using {APP_NAME} without an account, so your scan and plan are saved in this browser only.
-              Sign in to keep them on any device. What you&apos;ve done so far comes with you.
-            </p>
-            <div>
-              <Button onClick={() => setShowAuth(true)}>Sign in</Button>
-            </div>
-          </>
+          <div>
+            <Button onClick={() => setShowAuth(true)}>Sign in</Button>
+          </div>
         )}
       </section>
       {showAuth && <AuthOverlay onClose={() => setShowAuth(false)} />}

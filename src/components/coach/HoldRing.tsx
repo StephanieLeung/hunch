@@ -47,7 +47,8 @@ export function HoldRing({ progress, remainingMs, state, className }: HoldRingPr
           strokeDasharray={paused ? '2 14' : undefined}
           strokeLinecap="round"
         />
-        {/* A navy edge under the teal arc, so it reads on white and sky (teal alone is ~1.4:1). */}
+        {/* An ink edge under the teal arc (navy by day, chalk at night), so it reads on white and sky
+            (teal alone is ~1.4:1). */}
         <circle
           cx={100}
           cy={100}

@@ -33,7 +33,7 @@ import {
 } from '@/components/coach'
 import { DEBUG_OVERLAY } from '@/config'
 import { GuestSaveNote } from '@/components/GuestSaveNote'
-import { cameraErrorCopy } from '@/lib/camera-error'
+import { cameraProblem, logCameraError } from '@/lib/camera-error'
 import { coachApi, type PlanResponse } from '@/lib/coach-api'
 import { useDataMode, useSaveScan, type DataMode } from '@/lib/coach-data'
 import { STARTER_PLAN_INSIGHT } from '@/lib/scan-insight'
@@ -49,6 +49,13 @@ const UPRIGHT_COPY = {
   totalMs: VISION.calibration.uprightMs,
 }
 
+/** How long the upright capture lasts, in words (?demo=1 shortens it, and the countdown shows it). */
+const SCAN_SECONDS = (() => {
+  const n = Math.round(VISION.calibration.uprightMs / 1000)
+  const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
+  return `${words[n] ?? n} ${n === 1 ? 'second' : 'seconds'}`
+})()
+
 const SAVE_ERROR: Record<DataMode, string> = {
   account: "We couldn't save your plan to your account. Try again.",
   guest: "We couldn't save your plan in this browser. Try again.",
@@ -59,6 +66,7 @@ const PLAN_ERROR = "We couldn't build your plan. Check your connection and try a
 export default function ScanPage() {
   const vision = useVisionEngine()
   const { engine } = vision
+  useEffect(() => logCameraError(vision.error), [vision.error])
   const saver = useSaveScan()
   const mode = useDataMode()
 
@@ -174,12 +182,14 @@ export default function ScanPage() {
 
   if (step === 'front') {
     const copy = capturingUpright ? UPRIGHT_COPY : null
+    // The stage says what went wrong: a permission block, or another app holding the camera, etc.
+    const problem = vision.status === 'error' && vision.error ? cameraProblem(vision.error) : null
     return (
       <OnboardingShell
         steps={steps}
         layout="split"
         title="Posture scan"
-        description="Face your screen and sit up tall for five seconds. That's your own upright posture: work mode compares you with it, not with some ideal."
+        description={`Face your screen and sit up tall for ${SCAN_SECONDS}. That's your own upright posture: work mode compares you with it, not with some ideal.`}
         footer={frontActions()}
       >
         <div className="w-full">
@@ -195,13 +205,8 @@ export default function ScanPage() {
               detail={copy?.detail}
               countdown={copy && live ? { remainingMs: live.remainingMs, totalMs: copy.totalMs } : undefined}
               onRetry={vision.status === 'error' ? () => void vision.start() : startCapture}
+              problem={problem ?? undefined}
             />
-          )}
-          {/* A blocked camera is explained on the stage itself; other failures need their own words. */}
-          {vision.error && vision.error.name !== 'NotAllowedError' && (
-            <p className="mt-3 text-destructive" role="alert">
-              {cameraErrorCopy(vision.error)}
-            </p>
           )}
         </div>
       </OnboardingShell>

@@ -422,7 +422,7 @@ export default function UiPreviewPage() {
         </div>
       </Section>
 
-      <Section id="widget-notice" title="Widget notice" note="The plan rebuild in the widget: spinning while Gemini runs, sparkles for a few seconds once the new plan is saved.">
+      <Section id="widget-notice" title="Widget notice" note="The plan rebuild in the widget: spinning while Gemini runs, a check for a few seconds once the new plan is saved.">
         <div className="flex flex-wrap gap-6">
           <Specimen caption="rebuilding">
             <div className="w-fit overflow-hidden rounded-xl border-2 border-ink/30">
@@ -450,7 +450,13 @@ export default function UiPreviewPage() {
       <Section id="work-report" title="Work report" note="After work mode: what slipped (worst first, share of the time) and how the personalized plan differs from the starter plan.">
         <div className="grid gap-6 lg:grid-cols-2">
           <Specimen caption="personalized: posture + plan changes">
-            <WorkReport drift={MOCK_WORK_DRIFT} minutesLabel="42 min" before={MOCK_STARTER_PLAN} after={MOCK_PLAN} />
+            <WorkReport
+              drift={MOCK_WORK_DRIFT}
+              minutesLabel="42 min"
+              before={MOCK_STARTER_PLAN}
+              after={MOCK_PLAN}
+              insight="You drifted out of your upright posture 40% of the time you worked."
+            />
           </Specimen>
           <div className="flex flex-col gap-6">
             <Specimen caption="stopped before the plan was personalized">

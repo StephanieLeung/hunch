@@ -10,7 +10,8 @@
  *
  * Self-contained on purpose: it renders as the root error boundary, replacing
  * the app shell, so it must not depend on app providers or any component
- * library. It reads its colors from the active theme's CSS variables.
+ * library. The one exception is the Cat: a plain SVG with no providers or state
+ * beyond useId. It reads its colors from the active theme's CSS variables.
  */
 
 import { RefreshCw } from 'lucide-react'

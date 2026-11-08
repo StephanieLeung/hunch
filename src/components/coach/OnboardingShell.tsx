@@ -35,7 +35,12 @@ export function StepProgress({ steps }: { steps: OnboardingStep[] }) {
       </p>
       <ol className="flex items-center gap-2 sm:gap-3">
         {steps.map((step, i) => (
-          <li key={step.id} className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3" aria-current={step.status === 'current' ? 'step' : undefined}>
+          <li
+            key={step.id}
+            // On a phone only the current step's label shows: it keeps its width, the others shrink.
+            className={cn('flex min-w-0 flex-1 items-center gap-2 sm:gap-3', step.status === 'current' && 'max-sm:flex-none')}
+            aria-current={step.status === 'current' ? 'step' : undefined}
+          >
             <span
               className={cn(
                 'grid size-8 shrink-0 place-items-center rounded-full border-2 text-sm font-bold font-display',

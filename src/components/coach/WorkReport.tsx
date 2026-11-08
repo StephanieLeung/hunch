@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { useId, type CSSProperties } from 'react'
 import { comparePlans, postureIssues, type PostureIssue } from '@/lib/posture-report'
 import type { DriftSummary } from '@/vision/calibration'
 import { Cat } from './Cat'
@@ -15,6 +15,8 @@ export interface WorkReportProps {
   before?: Plan | null
   /** The personalized plan. Leave out to show posture only. */
   after?: Plan | null
+  /** One line on what the rebuild was based on ("You drifted out of your upright posture 40%…"). */
+  insight?: string
 }
 
 /**
@@ -23,11 +25,11 @@ export interface WorkReportProps {
  * slipped, worst first, as a share of the time. Butter bars, not gold: these are habits over a
  * session, not a sustained slouch happening now.
  */
-export function WorkReport({ drift, minutesLabel, before, after }: WorkReportProps) {
+export function WorkReport({ drift, minutesLabel, before, after, insight }: WorkReportProps) {
   const issues = postureIssues(drift)
   return (
     <div className="flex flex-col gap-6">
-      {after && <PlanUpdate before={before ?? null} after={after} />}
+      {after && <PlanUpdate before={before ?? null} after={after} insight={insight} />}
 
       <section className="flex flex-col gap-6 rounded-3xl border-2 border-border bg-card p-6" aria-label="How you sat">
         <div className="flex flex-col gap-1">
@@ -89,19 +91,21 @@ function IssueRow({ issue, index }: { issue: PostureIssue; index: number }) {
  * The plan rebuild, side by side: the starter plan (dropped stretches struck through) and the
  * plan now, every stretch with its reason. Big enough to read over someone's shoulder.
  */
-function PlanUpdate({ before, after }: { before: Plan | null; after: Plan }) {
+function PlanUpdate({ before, after, insight }: { before: Plan | null; after: Plan; insight?: string }) {
   const change = comparePlans(before, after)
   const dropped = new Set(change.removed)
+  const titleId = useId()
   return (
     <section
       className="@container flex flex-col gap-6 rounded-[2rem] bg-sky-field px-6 py-7 sm:px-8 sm:py-8"
-      aria-labelledby="plan-update-title"
+      aria-labelledby={titleId}
     >
       <div className="flex max-w-2xl flex-col gap-2">
-        <h2 id="plan-update-title" className="text-4xl leading-none font-extrabold text-ink sm:text-5xl">
+        <h2 id={titleId} className="text-4xl leading-none font-extrabold text-ink sm:text-5xl">
           Your plan changed
         </h2>
-        <p className="text-lg leading-relaxed text-ink sm:text-xl">{after.summary}</p>
+        {insight && <p className="pt-1 text-xl leading-snug font-semibold text-ink sm:text-2xl">{insight}</p>}
+        <p className="text-lg leading-relaxed text-ink">{after.summary}</p>
         {change.same && before && (
           <p className="text-ink/80">Same stretches as your starter plan, now tuned to how you sat.</p>
         )}
