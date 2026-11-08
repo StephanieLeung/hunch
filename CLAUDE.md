@@ -104,8 +104,9 @@ src/
                          # (front only: the side scan is out of scope for now)
   pages/(app)/(protected)/work.tsx  # work mode: PiP widget (camera hidden behind it, detection paced by the PiP
                          # window's rAF), voice nudges, stretch break → /session with { workMode } in router state
-  pages/(app)/(protected)/session.tsx  # guided session: Gemini intro → each plan step (runStretch, hold/reps UI,
-                         # spoken instruction, corrections, 3-2-1) → Gemini recap → saved to sessions
+  pages/(app)/(protected)/session.tsx  # guided session: Gemini intro, spoken while the camera captures today's rest
+                         # reference (every stretch measures from it, not the old scan baseline) → each plan step
+                         # (runStretch, hold/reps UI, spoken instruction, corrections, 3-2-1) → Gemini recap → saved
   lib/session-steps.ts   # pure: plan → steps (one per side, ?demo=1 shortens), step results → summary numbers
   components/ScanFirst.tsx  # "scan first" screen for pages that need the profile/plan
   schemas/               # profile, plan, sessions collections (owner-only.ts: each user sees only their own)
@@ -124,7 +125,7 @@ src/
                          # DISABLED_STRETCH_IDS mirrors vision's (a test keeps them equal): plans use PLAN_STRETCH_IDS
 scripts/generate-voice-lines.ts
 public/audio/<id>.mp3    # committed
-public/audio/manifest.json  # committed: hash of (text, voice, model) per line, so only changed lines regenerate
+public/audio/manifest.json  # committed: hash of (text, voice, model, voice settings) per line, so only changed lines regenerate
 public/mediapipe/        # self-hosted .task model + WASM (demo must survive bad Wi-Fi). WASM is copied from
                          # @mediapipe/tasks-vision, pinned to an exact version: re-copy it if you bump the package
 DESIGN.md                # design system (palette, type, components, the cat): read before any UI work

@@ -99,7 +99,13 @@ function formatDuration(ms: number) {
  * clip public/audio/<id>.mp3, falling back to the free browser voice if it's missing.
  */
 function playLine(id: string, text: string) {
-  const speakFallback = () => window.speechSynthesis?.speak(new SpeechSynthesisUtterance(text))
+  // A clip that fails to load fires `error` AND rejects play(): speak the fallback once.
+  let spoken = false
+  const speakFallback = () => {
+    if (spoken) return
+    spoken = true
+    window.speechSynthesis?.speak(new SpeechSynthesisUtterance(text))
+  }
   const audio = new Audio(`/audio/${id}.mp3`)
   audio.addEventListener('error', speakFallback, { once: true })
   audio.play().catch(speakFallback)

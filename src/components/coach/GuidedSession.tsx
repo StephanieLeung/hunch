@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ArrowLeft, ArrowRight, MessageCircle } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Lock, MessageCircle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Cat, type CatPose } from './Cat'
 import { HoldRing, type HoldState } from './HoldRing'
@@ -92,6 +92,10 @@ export function GuidedSession({
               <Cat pose={demoPose} side={side} className="size-20 sm:size-24" />
               <span className="pb-1 font-display text-sm font-bold text-navy">Like this</span>
             </div>
+            <p className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-navy/85 px-3 py-1.5 text-xs font-semibold text-white">
+              <Lock className="size-3.5" aria-hidden />
+              Video stays on this laptop
+            </p>
           </div>
         </div>
 

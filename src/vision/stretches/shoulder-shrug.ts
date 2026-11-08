@@ -9,8 +9,9 @@
  * not its size: a shrug goes up and down the same line (width moves in step with height),
  * a roll traces a loop (width moves out of step). `loop` = enclosed area ÷ bounding box.
  *
- * A rep = up past `up`, along a loop, then back down. A plain shrug plays
- * shoulder_shrug.roll_back; a small lift plays shoulder_shrug.higher.
+ * A rep = up past `up`, then back down; with `requireRoll` (off for now), also along a
+ * loop, and a plain shrug plays shoulder_shrug.roll_back. A small lift plays
+ * shoulder_shrug.higher.
  */
 
 import { VISION } from '../config'

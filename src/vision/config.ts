@@ -20,12 +20,12 @@ export const VISION = {
 
   camera: { width: 640, height: 480 },
 
-  /** Cap detection rate to save CPU; the lite model is fine at 30. Used for stretch sessions and /debug. */
+  /** Cap detection rate to save CPU; the lite model is fine at 30. The default rate: scan, stretch sessions, /debug, idle. */
   maxFps: 30,
   /**
    * Work mode only needs slouch detection, which smooths over ~0.4 s and acts
    * after 30 s, so a few fps is plenty. Capping it saves battery and leaves
-   * headroom when Chrome deprioritizes the hidden tab. Pass to startPoseLoop.
+   * headroom when Chrome deprioritizes the hidden tab. The work-mode task asks for it.
    */
   workModeMaxFps: 10,
 

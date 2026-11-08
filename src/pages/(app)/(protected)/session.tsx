@@ -2,7 +2,8 @@
  * Guided stretch session. The voice coach talks the user through their plan,
  * one stretch side at a time:
  *
- *   Start (click: camera + sound) → Gemini intro, spoken → for each step:
+ *   Start (click: camera + sound) → Gemini intro, spoken, while the camera
+ *   captures how the user sits now (every stretch measures from that) → for each step:
  *   name + instruction spoken, engine.runStretch() → the hold timer runs only
  *   while the camera sees them in position, and correction lines play when
  *   their form is off → Gemini recap, spoken and shown → saved to sessions.
@@ -15,7 +16,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Button, buttonVariants } from '@/components/ui'
-import { GuidedSession, PlanView, SessionSummary, STRETCHES, type Plan } from '@/components/coach'
+import { CameraStage, GuidedSession, PlanView, SessionSummary, STRETCHES, type Plan } from '@/components/coach'
 import { ScanFirst } from '@/components/ScanFirst'
 import { VOICE_MODE } from '@/config'
 import { coachApi, type SummaryRequest } from '@/lib/coach-api'
@@ -29,6 +30,8 @@ import {
   type StepOutcome,
 } from '@/lib/session-steps'
 import type { DiscomfortArea } from '@/server/stretch-library'
+import { baselineFromSamples } from '@/vision/calibration'
+import { VISION } from '@/vision/config'
 import {
   useVisionEngine,
   useVisionEvents,
@@ -38,14 +41,21 @@ import {
   type Baseline,
   type StretchHandle,
 } from '@/vision/engine'
+import type { PostureMetrics } from '@/vision/metrics'
 import { VOICE_LINES } from '@/voice/player'
 import { useVoicePlayer } from '@/voice/use-voice-player'
 import type { SessionHandoff } from '@/workmode/use-work-mode'
 
-type Phase = 'ready' | 'starting' | 'stretching' | 'summary'
+/** `settle`: camera on, intro playing, the user's neutral reference being captured. */
+type Phase = 'ready' | 'starting' | 'settle' | 'stretching' | 'summary'
 
 /** Seconds left in a hold that get a spoken countdown. */
 const COUNTDOWN_FROM = 3
+
+/** Shortest settle (the intro usually runs longer): plenty of frames for the rest reference. */
+const SETTLE_MIN_MS = 2_000
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
 export default function SessionPage() {
   const plan = usePlan()
@@ -65,7 +75,7 @@ export default function SessionPage() {
 
 interface SessionProps {
   plan: Plan
-  /** Calibrated baseline; without one, each stretch takes its first frames as the neutral reference. */
+  /** The scan's baseline: the fallback reference if the settle step can't see the user. */
   baseline: Baseline | null
   areas: DiscomfortArea[]
   sessionNumber: number
@@ -111,6 +121,8 @@ function Session({ plan, baseline, areas, sessionNumber }: SessionProps) {
   const saverRef = useRef<SaveSession>(saver)
   /** Per step: been in position yet, a correction played since, last countdown second spoken. */
   const cueRef = useRef({ wasInPosition: false, corrected: false, countdown: null as number | null })
+  /** Metrics collected during the settle phase (null otherwise): the session's rest reference. */
+  const restSamplesRef = useRef<PostureMetrics[] | null>(null)
 
   useEffect(() => {
     saverRef.current = saver
@@ -123,8 +135,12 @@ function Session({ plan, baseline, areas, sessionNumber }: SessionProps) {
       abortRef.current?.abort()
     }
   }, [])
-  // GuidedSession mirrors its media itself, so the engine's view must not (or it flips back).
+  // GuidedSession and CameraStage mirror their media themselves, so the engine's view must not (or it flips back).
   useEffect(() => engine.setViewOptions({ mirrored: false, fit: 'cover' }), [engine])
+  // The view moves from the settle screen into GuidedSession: re-attach the detection loop to it.
+  useEffect(() => {
+    if (phase === 'stretching') engine.refresh()
+  }, [phase, engine])
 
   function setPhase(next: Phase) {
     phaseRef.current = next
@@ -156,6 +172,10 @@ function Session({ plan, baseline, areas, sessionNumber }: SessionProps) {
       cue.wasInPosition = true
       cue.corrected = false
     }
+  })
+
+  useVisionFrames(engine, (f) => {
+    if (restSamplesRef.current && f.metrics) restSamplesRef.current.push(f.metrics)
   })
 
   // Spoken 3-2-1 at the end of a hold (only while actually holding).
@@ -193,13 +213,22 @@ function Session({ plan, baseline, areas, sessionNumber }: SessionProps) {
       return
     }
 
-    setPhase('stretching')
-    if (introText) await voice.say(introText)
-    await runSteps()
+    // Settle: while the intro plays, capture how the user sits right now. Every stretch measures
+    // from it: the scan baseline can be days old, and sitting a little further back or to one
+    // side since then would throw off checks that compare positions (shrug height, side lean).
+    restSamplesRef.current = []
+    setPhase('settle')
+    await Promise.all([introText ? voice.say(introText) : null, wait(SETTLE_MIN_MS)])
+    const rest = baselineFromSamples(restSamplesRef.current, VISION.stretches.restSamples) ?? baseline
+    restSamplesRef.current = null
+    if (!mountedRef.current) return
+
+    if (!endedRef.current) setPhase('stretching')
+    await runSteps(rest)
     if (mountedRef.current) await finish(startedAt, abort.signal)
   }
 
-  async function runSteps() {
+  async function runSteps(rest: Baseline | null) {
     for (let i = 0; i < steps.length; i++) {
       if (endedRef.current || !mountedRef.current) return
       const step = steps[i]
@@ -218,7 +247,7 @@ function Session({ plan, baseline, areas, sessionNumber }: SessionProps) {
         side: step.side,
         holdMs: step.holdMs,
         targetReps: step.targetReps,
-        baseline,
+        baseline: rest,
       })
       handleRef.current = handle
       const result = await handle.result
@@ -282,7 +311,7 @@ function Session({ plan, baseline, areas, sessionNumber }: SessionProps) {
           completed={finished.numbers.completed}
           total={finished.numbers.stretches.length}
           inPositionFraction={finished.numbers.inPositionFraction}
-          nudges={handoff?.workMode?.nudges ?? 0}
+          nudges={handoff?.workMode?.nudges}
           recap={finished.recap ?? 'Writing your recap…'}
           actions={
             <>
@@ -344,6 +373,30 @@ function Session({ plan, baseline, areas, sessionNumber }: SessionProps) {
           </>
         }
       />
+    )
+  }
+
+  if (phase === 'settle') {
+    return (
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10">
+        <header className="flex flex-col gap-2">
+          <h1 className="text-4xl leading-none font-bold text-foreground sm:text-5xl">Get comfortable</h1>
+          <p className="max-w-2xl text-base text-muted-foreground">
+            Sit the way you normally do, facing the screen. Each stretch is measured from how you sit right now.
+          </p>
+        </header>
+        <CameraStage
+          media={<VisionView engine={engine} className="size-full" />}
+          status="capturing"
+          prompt="Sit comfortably"
+          detail="Face the screen and let your arms relax."
+        />
+        <div className="flex justify-end">
+          <Button variant="outline" onClick={end}>
+            End session
+          </Button>
+        </div>
+      </div>
     )
   }
 

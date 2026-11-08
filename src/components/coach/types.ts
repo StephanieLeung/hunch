@@ -9,7 +9,8 @@
  *   - coach-schemas.ts is zod, so only its TYPES are re-exported here.
  */
 
-export { DISCOMFORT_AREAS, STRETCH_IDS } from '@/server/stretch-library'
+/** PLAN_STRETCH_IDS: the stretches a plan can contain (disabled ones left out). */
+export { DISCOMFORT_AREAS, PLAN_STRETCH_IDS } from '@/server/stretch-library'
 export type { DiscomfortArea, StretchId, StretchSides as Sides } from '@/server/stretch-library'
 export type { Plan, PlanStretch } from '@/server/coach-schemas'
 

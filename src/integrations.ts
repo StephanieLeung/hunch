@@ -10,7 +10,10 @@
  * 'developer' integration to let signed-out visitors call it too — the owner
  * then pays for anyone who can reach the app.
  *
- * Integrations not listed here default to 'developer' with sign-in required.
+ * Integrations not listed here are refused (404). Hunch calls Gemini and
+ * ElevenLabs directly with its own keys (CLAUDE.md), so it lists none billed
+ * to the owner: each 'developer' entry lets every signed-in account spend
+ * our DeepSpace credits.
  *
  * IMPORTANT: any integration backed by per-user OAuth tokens (Google,
  * etc.) must be 'user' — the api-worker looks up the row keyed by the

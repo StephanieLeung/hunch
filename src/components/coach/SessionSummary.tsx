@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { cn } from '@/lib/utils'
 import { Cat } from './Cat'
 import { formatPercent } from './format'
 
@@ -7,8 +8,8 @@ export interface SessionSummaryProps {
   total: number
   /** Share of hold time spent in the correct position, 0 → 1. */
   inPositionFraction: number
-  /** Posture nudges during work mode today. */
-  nudges: number
+  /** Posture nudges in the work-mode run before this break; omit when the session didn't come from work mode. */
+  nudges?: number
   /** Gemini's recap, also spoken. */
   recap: string
   actions?: ReactNode
@@ -18,7 +19,9 @@ export function SessionSummary({ completed, total, inPositionFraction, nudges, r
   const facts = [
     { value: `${completed} of ${total}`, label: 'stretches done' },
     { value: formatPercent(inPositionFraction), label: 'of hold time in position' },
-    { value: String(nudges), label: nudges === 1 ? 'posture nudge today' : 'posture nudges today' },
+    ...(nudges === undefined
+      ? []
+      : [{ value: String(nudges), label: nudges === 1 ? 'posture nudge before this break' : 'posture nudges before this break' }]),
   ]
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-10 sm:px-6">
@@ -30,7 +33,12 @@ export function SessionSummary({ completed, total, inPositionFraction, nudges, r
         </div>
       </div>
 
-      <dl className="grid grid-cols-1 divide-y divide-border rounded-3xl border-2 border-border bg-card sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+      <dl
+        className={cn(
+          'grid grid-cols-1 divide-y divide-border rounded-3xl border-2 border-border bg-card sm:divide-x sm:divide-y-0',
+          facts.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2',
+        )}
+      >
         {facts.map((f) => (
           <div key={f.label} className="flex flex-col gap-0.5 px-5 py-4">
             <dt className="order-2 text-sm text-muted-foreground">{f.label}</dt>

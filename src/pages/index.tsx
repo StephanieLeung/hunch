@@ -9,7 +9,7 @@
 import { Link } from 'react-router-dom'
 import { Lock } from 'lucide-react'
 import { Seo } from '../components/Seo'
-import { Cat, HoldRing, STRETCHES, STRETCH_IDS } from '../components/coach'
+import { Cat, HoldRing, PLAN_STRETCH_IDS, STRETCHES } from '../components/coach'
 import { ThemeMenu } from '../components/ThemeToggle'
 import { APP_NAME } from '../constants'
 import { seo } from '../seo'
@@ -203,10 +203,10 @@ export default function Landing() {
                 </p>
               </div>
             </div>
-            <ul className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5">
-              {STRETCH_IDS.map((id) => (
+            <ul className="grid grid-cols-2 gap-6 md:grid-cols-4">
+              {PLAN_STRETCH_IDS.map((id) => (
                 <li key={id} className="flex flex-col items-center gap-2 text-center">
-                  <Cat pose={id === 'shoulder_shrug' ? 'shrug_up' : id} className="size-32" />
+                  <Cat pose={id} className="size-32" />
                   <span className="font-display text-lg leading-tight font-bold">{STRETCHES[id].name}</span>
                 </li>
               ))}
@@ -231,7 +231,7 @@ export default function Landing() {
                 <figcaption className="font-display text-xl leading-tight font-bold">Everything we save from a scan</figcaption>
                 <dl className="mt-3 flex flex-col divide-y divide-border font-display text-lg">
                   {[
-                    ['Head forward when relaxed', 'about 12°'],
+                    ['Head drop when relaxed', 'about 9%'],
                     ['Time spent slouching', '18%'],
                     ['Where it aches', 'neck, shoulders'],
                   ].map(([k, v]) => (

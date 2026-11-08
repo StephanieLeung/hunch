@@ -16,7 +16,7 @@ The people the product serves are those with desk jobs who get back and neck pai
 
 Hunch is a free posture coach that runs in Chrome. The loop is **notice the problem → fix it → keep the habit**:
 
-1. **Posture scan (onboarding).** A front-view capture (5s sitting upright, then about 30s sitting naturally) and an optional side-view capture (forward head posture, measured as the craniovertebral angle). The user also picks where they feel discomfort. Gemini turns this into a plan of 4 to 5 stretches, each with a one-line reason.
+1. **Posture scan (onboarding).** A front-view capture (5s sitting upright, then about 30s sitting naturally). The user also picks where they feel discomfort. Gemini turns this into a plan of 3 or 4 stretches, each with a one-line reason. (A side-view capture for forward head posture is planned but not in the current build.)
 2. **Work mode.** An always-on-top floating widget (Document Picture-in-Picture) watches posture. It nudges gently after sustained slouching and reminds the user to take a stretch break.
 3. **Guided stretch session.** A voice coach talks the user through the plan while an on-screen skeleton shows their form. The hold timer only counts down while they are in the correct position, and a voice correction plays when their form is off.
 
@@ -31,7 +31,7 @@ Success: in the demo, a judge sees their own posture measured, gets a plan that 
 ## Operating Context
 
 - Desktop Chrome or another Chromium browser, on a laptop or desk webcam that sees the upper body. Picture-in-Picture is Chromium-only.
-- The user sits facing the screen. The side scan has them turn their chair 90° for a few seconds.
+- The user sits facing the screen throughout.
 - Work mode runs alongside other apps. The widget is small, and nudges have to be noticeable without being disruptive.
 - The demo runs on our own signed-in laptop. Venue lighting and Wi-Fi may be poor, so the models and audio are self-hosted.
 
@@ -40,8 +40,8 @@ Success: in the demo, a judge sees their own posture measured, gets a plan that 
 - The user signs in through DeepSpace. Paid AI routes (Gemini, ElevenLabs) require auth.
 - The camera is mandatory for the scan, work mode and sessions. A denied or missing camera is a real state the UI has to handle.
 - Real-time feedback is rule-based and plays pre-generated audio. Gemini writes only the plan, the session intro and the session summary.
-- Stretches come from a fixed library: `neck_tilt`, `side_reach`, `chest_opener`, `cross_body`, `shoulder_shrug`.
-- Absolute side-view angles are rough figures and are never presented as a diagnosis. The product is not a medical device.
+- Stretches come from a fixed library of nine (`src/server/stretch-library.ts`). `cross_body` is switched off, so plans use the other eight: neck tilt, neck rotation, side reach, chest opener, shoulder shrugs, prayer wrist, upper-back round and overhead triceps.
+- Posture numbers are rough and relative to the user's own baseline. They are never presented as a diagnosis. The product is not a medical device.
 - Timers shrink in `?demo=1`. `?debug=1` shows the skeleton and metrics.
 - **Name:** Hunch.
 

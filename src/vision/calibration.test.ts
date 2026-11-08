@@ -89,6 +89,8 @@ describe('createFrontCalibration', () => {
     const cap = createFrontCalibration(timing)
     const leaning = { ...base, neckRatio: 0.5 }
     feed(cap, leaning, 0, 100) // still settling: must not drag the baseline down
+    // Asserted directly: 2 leaning frames among 9 upright ones wouldn't move the median anyway.
+    expect(cap.state.samples).toBe(0)
     const [ev] = feed(cap, base, 200, 1_000)
     expect(ev?.e).toEqual({ type: 'baseline', baseline: base })
   })

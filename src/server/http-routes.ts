@@ -231,8 +231,14 @@ export function registerAuthAndIntegrationRoutes(app: Hono<AppContext>): void {
 
   app.all('/api/integrations/:name/:endpoint', async (c) => {
     const integrationName = c.req.param('name')
+    // Only integrations listed in src/integrations.ts. Unlisted ones used to default to developer
+    // billing, so any signed-in DeepSpace account could spend the owner's credits through any
+    // integration. Hunch calls Gemini and ElevenLabs with its own keys and lists none it pays for.
+    if (!Object.hasOwn(integrations, integrationName)) {
+      return c.json({ error: 'Unknown integration' }, 404)
+    }
     const config = integrations[integrationName]
-    const billingMode = config?.billing ?? 'developer'
+    const billingMode = config.billing
 
     // Sign-in is required unless the app opts this integration into anonymous
     // use; developer billing would otherwise let any visitor spend the owner's
@@ -240,7 +246,7 @@ export function registerAuthAndIntegrationRoutes(app: Hono<AppContext>): void {
     // session carries a JWT too, so it counts as signed out here.
     const auth = await resolveAuth(c.req.raw, c.env)
     const signedIn = auth !== null && !isAnonymousUserId(auth.userId)
-    if (!signedIn && (billingMode === 'user' || !config?.anonymous)) {
+    if (!signedIn && (billingMode === 'user' || !config.anonymous)) {
       return c.json({ error: 'Sign in required for this integration' }, 401)
     }
 

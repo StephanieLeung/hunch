@@ -15,7 +15,7 @@ export interface HoldRingProps {
 /**
  * The hold timer. It only advances while the user is in position; paused is
  * obvious without colour: the track turns dashed, the arc dims, and a pause
- * glyph and label replace "hold".
+ * glyph and label replace "seconds".
  */
 export function HoldRing({ progress, remainingMs, state, className }: HoldRingProps) {
   const r = 88
@@ -59,6 +59,8 @@ export function HoldRing({ progress, remainingMs, state, className }: HoldRingPr
           className={cn(
             'transition-[stroke-dashoffset,opacity] duration-300 ease-linear',
             done ? 'stroke-teal' : paused ? 'stroke-ink opacity-30' : 'stroke-teal',
+            // At 0 the empty dash still draws its round cap: a stray dot at 12 o'clock.
+            p === 0 && 'opacity-0',
           )}
         />
       </svg>

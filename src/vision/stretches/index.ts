@@ -31,8 +31,9 @@ export const STRETCH_DETECTORS: Record<VisionStretchId, StretchDetector> = {
 
 /**
  * Stretches turned off for now (detection not reliable enough). Their code and tests stay,
- * so re-enabling is deleting the ID here. The plan must not include them: Gemini's enum and
- * the fallback plan should use ENABLED_STRETCH_IDS.
+ * so re-enabling is deleting the ID here (and in the server's copy). The plan must not include
+ * them: Gemini's enum and the fallback plan use the server's PLAN_STRETCH_IDS, which a test keeps
+ * equal to ENABLED_STRETCH_IDS.
  */
 export const DISABLED_STRETCH_IDS: readonly LibraryStretchId[] = ['cross_body']
 

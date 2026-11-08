@@ -15,7 +15,7 @@ Raw material for the sponsor writeups. Add to it as things happen: what each too
 
 - **What it does:** the voice coach for all guidance, corrections and nudges.
 - **Model:** `eleven_flash_v2_5`, MP3 44.1 kHz (`src/server/elevenlabs.ts`).
-- **Static lines are pre-generated** (`npm run voice:generate`) into `public/audio/` and committed: nudges, countdowns, session cues. A manifest stores a hash of (text, voice, model) per line, so re-running only pays for lines that changed.
+- **Static lines are pre-generated** (`npm run voice:generate`) into `public/audio/` and committed: nudges, countdowns, session cues. A manifest stores a hash of (text, voice, model, voice settings) per line, so re-running only pays for lines that changed.
 - **Dynamic lines** (the Gemini-written intro and summary) go through `/api/coach/tts`: signed-in users only, capped at 600 characters, and the app falls back to the browser's free voice if TTS isn't configured.
 - **Guided session:** the coach reads each stretch's name and instruction. Form corrections ("Keep your shoulders down and level…"), "Hold it there" and a 3-2-1 countdown are pre-generated clips, triggered by the camera's form checks. The Gemini intro and recap are spoken through ElevenLabs TTS.
 - **Work mode:** the slouch nudges ("Quick posture check…") and the stretch-break reminder are ElevenLabs clips. They play from a floating Picture-in-Picture widget while you work in other apps. One queue means two lines never talk over each other.

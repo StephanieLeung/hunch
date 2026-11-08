@@ -415,7 +415,7 @@ export default function UiPreviewPage() {
         </div>
       </Section>
 
-      <Section id="home" title="Home hub" note="Each stage of the loop. /home shows the new-user stage until the data layer lands.">
+      <Section id="home" title="Home hub" note="Each stage of the loop. /home picks the stage from the user's saved plan.">
         <Tabs value={stage} onValueChange={(v) => setStage(v as JourneyStage)}>
           <TabsList>
             <TabsTrigger value="scan">Scan</TabsTrigger>

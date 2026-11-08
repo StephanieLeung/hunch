@@ -1,7 +1,8 @@
 /**
  * Public API of the vision engine. Import from '@/vision/engine'.
- * See engine.ts for a usage walkthrough, react.tsx for the React bindings,
- * and src/workmode/vision-pip.ts for Picture-in-Picture.
+ * See engine.ts for a usage walkthrough and react.tsx for the React bindings.
+ * Work mode's Picture-in-Picture is src/workmode/use-pip-window.ts (vision-pip.ts
+ * is /debug's pop-out).
  */
 
 export { createVisionEngine } from './engine'

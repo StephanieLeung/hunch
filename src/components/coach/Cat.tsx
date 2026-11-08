@@ -49,6 +49,17 @@ const TALL: PoseSpec = {
   mouth: 'smile',
 }
 
+/** Shoulders up by the ears: the shrug stretch's pose and the "up" half of a rep. */
+const SHRUG_UP: PoseSpec = {
+  ...TALL,
+  head: { x: 0, y: 10, rotate: 0, scale: 1 },
+  arms: [
+    [[97, 132], [86, 158], [100, 176]],
+    [[143, 132], [154, 158], [140, 176]],
+  ],
+  eyes: 'happy',
+}
+
 /** Poses drawn for the user's LEFT side; right is the mirror image. */
 const POSES: Record<CatPose, PoseSpec> = {
   tall: TALL,
@@ -89,7 +100,7 @@ const POSES: Record<CatPose, PoseSpec> = {
     ],
     eyes: 'happy',
   },
-  shoulder_shrug: TALL,
+  shoulder_shrug: SHRUG_UP,
   /** Looking over the (screen-)left shoulder, body square. */
   neck_rotation: { ...TALL, head: { x: -16, y: 2, rotate: -8, scale: 0.94 } },
   /** Paws pressed together at the chest, elbows out. */
@@ -126,15 +137,7 @@ const POSES: Record<CatPose, PoseSpec> = {
     ],
     eyes: 'happy',
   },
-  shrug_up: {
-    ...TALL,
-    head: { x: 0, y: 10, rotate: 0, scale: 1 },
-    arms: [
-      [[97, 132], [86, 158], [100, 176]],
-      [[143, 132], [154, 158], [140, 176]],
-    ],
-    eyes: 'happy',
-  },
+  shrug_up: SHRUG_UP,
 }
 
 const mirrorPt = ([x, y]: Pt): Pt => [240 - x, y]

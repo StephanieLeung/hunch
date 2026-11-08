@@ -87,7 +87,7 @@ export function WorkWidget({
             <button type="button" className={BUTTON} onClick={onSnooze}>
               Later
             </button>
-            <button type="button" className={cn(BUTTON, 'bg-primary text-navy')} onClick={onStartBreak}>
+            <button type="button" className={cn(BUTTON, 'bg-primary text-navy hover:bg-pink-hover')} onClick={onStartBreak}>
               Start
             </button>
           </>

@@ -9,7 +9,7 @@ export interface OnboardingStep {
   status: StepStatus
 }
 
-export const ONBOARDING_LABELS: Record<OnboardingStepId, string> = {
+const ONBOARDING_LABELS: Record<OnboardingStepId, string> = {
   front: 'Front scan',
   side: 'Side scan',
   discomfort: 'Discomfort',

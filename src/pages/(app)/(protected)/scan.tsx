@@ -8,7 +8,7 @@
  * (rule 1). The camera turns off as soon as the scan is done.
  *
  * Front view only: the side-view scan is out of scope for now (it waits on
- * feat/side-view-scan), so the step bar shows it as skipped.
+ * feat/side-view-scan), so the step bar leaves it out.
  */
 
 import { useEffect, useRef, useState } from 'react'
@@ -37,8 +37,8 @@ import { useVisionEngine, useVisionSnapshot, VisionView, type Baseline, type Dri
 type Step = Extract<OnboardingStepId, 'front' | 'discomfort' | 'plan'>
 type Capture = 'idle' | 'capturing' | 'failed' | 'done'
 
-/** Steps not run in this flow (the side scan, until it's built). */
-const SKIPPED: OnboardingStepId[] = ['side']
+/** Steps this flow doesn't run (the side scan, until it's built): left out of the step bar. */
+const HIDDEN: OnboardingStepId[] = ['side']
 
 const PHASE_COPY = {
   upright: { prompt: 'Sit up straight', detail: 'Tall and comfortable, shoulders relaxed.', totalMs: VISION.calibration.uprightMs },
@@ -170,7 +170,7 @@ export default function ScanPage() {
     )
   }
 
-  const steps = onboardingSteps(step, SKIPPED)
+  const steps = onboardingSteps(step).filter((s) => !HIDDEN.includes(s.id))
 
   if (step === 'front') {
     const copy = livePhase ? PHASE_COPY[livePhase] : null
