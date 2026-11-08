@@ -47,7 +47,11 @@ export function scanInsight(drift: DriftSummary | null | undefined, side?: SideC
   }
   if (!drift || drift.samples === 0) return undefined
   if (drift.slouchFraction >= INSIGHT_MIN_SLOUCH_FRACTION) {
-    return `You drifted out of your upright posture ${Math.round(drift.slouchFraction * 100)}% of the time you sat naturally.`
+    return `You drifted out of your upright posture ${Math.round(drift.slouchFraction * 100)}% of the time you worked.`
   }
-  return 'You stayed close to your upright posture while you sat naturally. Nice.'
+  return 'You stayed close to your upright posture while you worked. Nice.'
 }
+
+/** Above the starter plan from onboarding: there are no posture numbers yet. */
+export const STARTER_PLAN_INSIGHT =
+  "This is your starter plan. Once work mode has watched how you sit for a while, we'll tailor it to you."

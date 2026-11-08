@@ -10,6 +10,10 @@
  *                                    default); the fallback if hidden detection ever stalls
  *
  * Read once at module load; the SPA keeps them for the rest of the session.
+ *
+ * DEMO_MODE can also be switched on in Settings (remembered per browser in
+ * localStorage). The URL wins over the stored choice: ?demo=0 forces it off.
+ * Every timer reads it at load, so changing it reloads the page.
  */
 
 export type VoiceMode = 'browser' | 'elevenlabs'
@@ -23,7 +27,40 @@ function boolFlag(name: string, fallback: boolean): boolean {
   return v === '' || v === '1' || v === 'true'
 }
 
-export const DEMO_MODE: boolean = boolFlag('demo', false)
+export const DEMO_STORAGE_KEY = 'hunch:demo'
+
+/** Where DEMO_MODE came from: the URL (?demo), the Settings toggle, or the default (off). */
+export type DemoModeSource = 'url' | 'stored' | 'default'
+
+/** The URL's ?demo beats the stored Settings choice; neither = off. */
+export function resolveDemoMode(param: string | null, stored: string | null): { on: boolean; source: DemoModeSource } {
+  if (param !== null) return { on: param === '' || param === '1' || param === 'true', source: 'url' }
+  if (stored === '1') return { on: true, source: 'stored' }
+  return { on: false, source: 'default' }
+}
+
+function readStoredDemo(): string | null {
+  try {
+    return typeof window === 'undefined' ? null : window.localStorage.getItem(DEMO_STORAGE_KEY)
+  } catch {
+    return null // storage blocked: the URL flag still works
+  }
+}
+
+const demo = resolveDemoMode(params.get('demo'), readStoredDemo())
+export const DEMO_MODE: boolean = demo.on
+export const DEMO_MODE_SOURCE: DemoModeSource = demo.source
+
+/** Saves the Settings choice and reloads, since every timer read DEMO_MODE at load. */
+export function setStoredDemoMode(on: boolean): void {
+  try {
+    if (on) window.localStorage.setItem(DEMO_STORAGE_KEY, '1')
+    else window.localStorage.removeItem(DEMO_STORAGE_KEY)
+  } catch {
+    return // can't persist: leave the page as it is
+  }
+  window.location.reload()
+}
 export const DEBUG_OVERLAY: boolean = boolFlag('debug', false)
 export const VOICE_MODE: VoiceMode = params.get('voice') === 'elevenlabs' ? 'elevenlabs' : 'browser'
 export const PIP_CAMERA: boolean = boolFlag('pipcam', false)

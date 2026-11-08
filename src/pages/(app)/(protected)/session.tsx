@@ -16,12 +16,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Button, buttonVariants } from '@/components/ui'
-import { CameraStage, GuidedSession, PlanView, SessionSummary, STRETCHES, type Plan } from '@/components/coach'
+import { BuildingPlan, CameraStage, Cat, GuidedSession, PlanView, SessionSummary, type Plan } from '@/components/coach'
 import { ScanFirst } from '@/components/ScanFirst'
 import { VOICE_MODE } from '@/config'
 import { coachApi, type SummaryRequest } from '@/lib/coach-api'
 import { useSaveSession, usePlan, useProfile, useSessionCount, type SaveSession } from '@/lib/coach-data'
 import {
+  announcementLines,
   planToSteps,
   stretchBaseline,
   summarizeSession,
@@ -44,6 +45,7 @@ import {
 import type { PostureMetrics } from '@/vision/metrics'
 import { VOICE_LINES } from '@/voice/player'
 import { useVoicePlayer } from '@/voice/use-voice-player'
+import { WORK_MODE } from '@/workmode/config'
 import type { SessionHandoff } from '@/workmode/use-work-mode'
 
 /** `settle`: camera on, intro playing, the user's neutral reference being captured. */
@@ -66,6 +68,7 @@ export default function SessionPage() {
   return (
     <Session
       plan={plan.record.data}
+      planPersonalized={profile.record?.data.driftFrom === 'work'}
       baseline={stretchBaseline(profile.record?.data.baseline)}
       areas={profile.record?.data.discomfortAreas ?? []}
       sessionNumber={history.count + 1}
@@ -75,6 +78,8 @@ export default function SessionPage() {
 
 interface SessionProps {
   plan: Plan
+  /** The plan was rebuilt from work mode (profile driftFrom 'work'; set after the plan is saved). */
+  planPersonalized: boolean
   /** The scan's baseline: the fallback reference if the settle step can't see the user. */
   baseline: Baseline | null
   areas: DiscomfortArea[]
@@ -87,21 +92,37 @@ interface Finished {
   recap: string | null
 }
 
-function announcement(step: SessionStep, next: SessionStep | undefined): string {
-  const { name, instruction } = STRETCHES[step.stretchId]
-  const bothSides = next?.stretchId === step.stretchId
-  const side = step.side ? `, ${step.side} side${bothSides ? ' first' : ''}` : ''
-  return `${name}${side}. ${instruction}`
-}
-
-function Session({ plan, baseline, areas, sessionNumber }: SessionProps) {
+function Session({ plan, planPersonalized, baseline, areas, sessionNumber }: SessionProps) {
   const location = useLocation()
   const handoff = (location.state ?? null) as SessionHandoff | null
   const vision = useVisionEngine()
   const { engine } = vision
   const voice = useVoicePlayer({ mode: VOICE_MODE, fetchTts: coachApi.tts })
   const saver = useSaveSession()
-  const steps = useMemo(() => planToSteps(plan), [plan])
+  /**
+   * The plan this session runs, fixed at Start. The plan can change under us (work mode's
+   * rebuild saving a moment after the user clicked through to the break): before Start the
+   * page shows the newest plan, after it the steps never change mid-session.
+   */
+  const [startedPlan, setStartedPlan] = useState<Plan | null>(null)
+  const activePlan = startedPlan ?? plan
+  const steps = useMemo(() => planToSteps(activePlan), [activePlan])
+
+  // Arriving from /work while the plan rebuild was still running: it saves in the background,
+  // and the profile's driftFrom turns 'work' once the new plan is in (live queries). Wait for
+  // that on the start screen, at most WORK_MODE.planWaitMaxMs, and let the user skip it.
+  const [waitingForPlan, setWaitingForPlan] = useState(handoff?.planRebuilding === true && !planPersonalized)
+  const [planUpdated, setPlanUpdated] = useState(false)
+  useEffect(() => {
+    if (!waitingForPlan || !planPersonalized) return
+    setWaitingForPlan(false)
+    setPlanUpdated(true)
+  }, [planPersonalized, waitingForPlan])
+  useEffect(() => {
+    if (!waitingForPlan) return
+    const t = window.setTimeout(() => setWaitingForPlan(false), WORK_MODE.planWaitMaxMs)
+    return () => window.clearTimeout(t)
+  }, [waitingForPlan])
 
   const [phase, setPhaseState] = useState<Phase>('ready')
   const [stepIndex, setStepIndex] = useState(0)
@@ -186,11 +207,14 @@ function Session({ plan, baseline, areas, sessionNumber }: SessionProps) {
     const sec = Math.ceil((s.holdMs - s.heldMs) / 1000)
     if (sec >= 1 && sec <= COUNTDOWN_FROM && cueRef.current.countdown !== sec) {
       cueRef.current.countdown = sec
-      void voice.play(`countdown.${sec}`, { ifIdle: true })
+      // Interrupt, never wait or drop: a number spoken late (or skipped because "Hold it there"
+      // or the previous number was still playing) is worse than cutting a line short.
+      void voice.play(`countdown.${sec}`, { interrupt: true })
     }
   })
 
   async function begin() {
+    setStartedPlan(plan)
     setError(null)
     setPhase('starting')
     endedRef.current = false
@@ -238,9 +262,9 @@ function Session({ plan, baseline, areas, sessionNumber }: SessionProps) {
       setStepIndex(i)
       setCorrection(null)
 
-      // Second side of the same stretch: just "switch sides". Otherwise name it and say how.
-      if (i > 0 && steps[i - 1].stretchId === step.stretchId) void voice.play('session.switch_sides')
-      else void voice.say(announcement(step, next))
+      // Second side of the same stretch: just "switch sides". Otherwise which side, then name it
+      // and say how. All committed clips, so it's the same voice as the rest of the coaching.
+      for (const id of announcementLines(step, steps[i - 1], next)) void voice.play(id)
 
       const handle = engine.runStretch({
         stretchId: step.stretchId,
@@ -411,13 +435,35 @@ function Session({ plan, baseline, areas, sessionNumber }: SessionProps) {
           through each one. The camera checks your form, and each hold only counts down while you're in position.
         </p>
       </header>
-      <section className="rounded-3xl border-2 border-border bg-card p-6">
-        <PlanView plan={plan} compact />
-      </section>
+      {waitingForPlan ? (
+        <BuildingPlan
+          title="Finishing your new plan"
+          detail="Hunch is tailoring your stretches to how you sat while you worked. Almost there."
+        />
+      ) : (
+        <>
+          {planUpdated && (
+            <div className="flex items-center gap-4 rounded-3xl border-2 border-navy bg-butter px-5 py-4 text-navy" role="status">
+              <Cat pose="tall" className="size-12 shrink-0" />
+              <p className="font-display text-xl leading-tight font-bold">
+                Your plan was just updated from how you sat. These are your new stretches.
+              </p>
+            </div>
+          )}
+          <section className="rounded-3xl border-2 border-border bg-card p-6">
+            <PlanView plan={plan} compact />
+          </section>
+        </>
+      )}
       <div className="flex flex-wrap items-center justify-end gap-3">
         <p className="mr-auto text-sm text-muted-foreground">Turn your sound on. The video never leaves this laptop.</p>
-        <Button size="lg" loading={phase === 'starting'} onClick={() => void begin()}>
-          {phase === 'starting' ? 'Getting ready' : 'Start'}
+        {waitingForPlan && (
+          <Button variant="ghost" onClick={() => setWaitingForPlan(false)}>
+            Use my current plan
+          </Button>
+        )}
+        <Button size="lg" loading={phase === 'starting' || waitingForPlan} onClick={() => void begin()}>
+          {phase === 'starting' ? 'Getting ready' : waitingForPlan ? 'Finishing your plan' : 'Start'}
         </Button>
       </div>
       {error && (

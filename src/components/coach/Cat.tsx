@@ -10,7 +10,7 @@
  * Pure SVG, no portals or context: safe inside the Picture-in-Picture widget.
  */
 
-import { useId } from 'react'
+import { useId, type CSSProperties } from 'react'
 import { cn } from '@/lib/utils'
 import type { Side, StretchId } from './types'
 
@@ -199,9 +199,11 @@ export interface CatProps {
   /** Accessible description. Omit when the cat is decorative. */
   label?: string
   className?: string
+  /** Inline sizing/positioning (the work widget sizes it in scaled units). */
+  style?: CSSProperties
 }
 
-export function Cat({ pose = 'tall', side = 'left', showLandmarks = false, label, className }: CatProps) {
+export function Cat({ pose = 'tall', side = 'left', showLandmarks = false, label, className, style }: CatProps) {
   const spec = resolvePose(pose, side)
   const uid = `cat${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   const [nx, ny] = neckOffset(spec)
@@ -222,6 +224,7 @@ export function Cat({ pose = 'tall', side = 'left', showLandmarks = false, label
     <svg
       viewBox="0 0 240 240"
       className={cn('overflow-visible', className)}
+      style={style}
       role={label ? 'img' : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}

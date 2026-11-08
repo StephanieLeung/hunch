@@ -28,6 +28,7 @@ export type { UseVisionEngine } from './react'
 // Re-exported so pages need one import for everything vision.
 export type { VisionEvent } from '../events'
 export type { Baseline } from '../slouch'
-export type { DriftSummary } from '../calibration'
+export { createDriftAccumulator } from '../calibration'
+export type { DriftAccumulator, DriftSummary } from '../calibration'
 export { ENABLED_STRETCH_IDS, EXPERIMENTAL_STRETCH_IDS, STRETCH_DETECTORS, TESTABLE_STRETCH_IDS } from '../stretches'
 export type { ExperimentalStretchId, LibraryStretchId, Side, StretchRunnerState, VisionStretchId } from '../stretches'

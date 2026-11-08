@@ -45,6 +45,16 @@ export function planToSteps(plan: Plan, { demo = DEMO_MODE }: { demo?: boolean }
 }
 
 /**
+ * The static voice clips that introduce a step, in order (all pre-generated ElevenLabs lines,
+ * so the coach is one voice). The second side of the same stretch is just "switch sides".
+ */
+export function announcementLines(step: SessionStep, prev: SessionStep | undefined, next: SessionStep | undefined): string[] {
+  if (prev?.stretchId === step.stretchId) return ['session.switch_sides']
+  const side = step.side ? [`side.${step.side}${next?.stretchId === step.stretchId ? '_first' : ''}`] : []
+  return [...side, `stretch.${step.stretchId}`]
+}
+
+/**
  * The saved scan baseline, if it has every metric this build measures; otherwise null, and each
  * stretch captures its own rest reference from its first frames (as it does with no scan).
  * A scan saved before a metric existed lacks it: neck rotation compares against headYaw, and

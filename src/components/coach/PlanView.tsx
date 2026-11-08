@@ -38,12 +38,15 @@ export function PlanView({ plan, insight, compact = false, actions }: PlanViewPr
   }
 
   if (compact) {
-    const shown = plan.stretches.slice(0, 3)
-    const more = plan.stretches.length - shown.length
+    // Every stretch; a long plan scrolls inside the list (about four rows) instead of being cut.
     return (
       <div className="flex flex-col gap-3">
-        <ol className="flex flex-col divide-y divide-border">
-          {shown.map((s, i) => (
+        <ol
+          className="flex max-h-72 flex-col divide-y divide-border overflow-y-auto overscroll-contain pr-1"
+          tabIndex={0}
+          aria-label="Stretches in your plan"
+        >
+          {plan.stretches.map((s, i) => (
             <li key={s.id} className="flex items-center gap-3 py-2.5">
               <Cat pose={s.id} className="size-11 shrink-0" />
               <span className="min-w-0 flex-1 truncate font-semibold text-foreground">
@@ -54,7 +57,6 @@ export function PlanView({ plan, insight, compact = false, actions }: PlanViewPr
             </li>
           ))}
         </ol>
-        {more > 0 && <p className="text-sm text-muted-foreground">and {more} more</p>}
         {actions && <div className="flex flex-wrap gap-3 pt-1">{actions}</div>}
       </div>
     )

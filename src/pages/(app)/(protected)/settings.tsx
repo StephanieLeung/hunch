@@ -4,8 +4,9 @@
  */
 
 import { signOut, useUser } from 'deepspace'
-import { Button } from '@/components/ui'
+import { Button, Switch } from '@/components/ui'
 import { ThemeSegmented } from '@/components/ThemeToggle'
+import { DEMO_MODE, DEMO_MODE_SOURCE, setStoredDemoMode } from '@/config'
 
 export default function SettingsPage() {
   const { user } = useUser()
@@ -24,6 +25,33 @@ export default function SettingsPage() {
             Light, dark, or follow your computer&apos;s setting.
           </p>
           <ThemeSegmented />
+        </section>
+
+        <section aria-labelledby="demo-title" className="mb-6 rounded-lg border border-border bg-card p-6">
+          <div className="flex items-start gap-4">
+            <div className="min-w-0 flex-1">
+              <h2 id="demo-title" className="text-lg font-semibold">
+                Demo mode
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Shrinks every timer to seconds, so the whole loop fits in a two-minute demo: slouch nudges, the stretch
+                break, the plan update and the stretch holds. Turning it on or off reloads the page.
+              </p>
+              {DEMO_MODE_SOURCE === 'url' && (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Set by <code className="font-mono">?demo</code> in the address for this visit. Remove it to use this
+                  switch.
+                </p>
+              )}
+            </div>
+            <Switch
+              aria-labelledby="demo-title"
+              checked={DEMO_MODE}
+              disabled={DEMO_MODE_SOURCE === 'url'}
+              onCheckedChange={(on) => setStoredDemoMode(on)}
+              className="mt-1"
+            />
+          </div>
         </section>
 
         <section className="rounded-lg border border-border bg-card p-6">

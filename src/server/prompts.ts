@@ -39,9 +39,14 @@ const FRONT_METRICS: Record<keyof DriftSummary['metrics'], { what: string; forma
 }
 
 function describeFront(front: DriftSummary | undefined): string[] {
-  if (!front) return ['Front view: no scan (calibration was skipped or failed).']
+  if (!front || front.samples === 0) {
+    return [
+      'Front view: no posture numbers yet. This is a starter plan from the discomfort areas alone, made before the app has watched them work.',
+      'In the summary, say it is a starter plan and that it adapts once Hunch has watched them work for a while. Don’t guess how they sit.',
+    ]
+  }
   const lines = [
-    `Front view, sitting naturally compared with their own upright baseline (${front.samples} frames):`,
+    `Front view, while they worked at their desk, compared with their own upright baseline (${front.samples} frames):`,
     `- Slouched ${pct(front.slouchFraction)} of the time.`,
   ]
   for (const key of Object.keys(FRONT_METRICS) as (keyof typeof FRONT_METRICS)[]) {

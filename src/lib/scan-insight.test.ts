@@ -27,7 +27,7 @@ describe('scanInsight', () => {
   })
 
   it('uses the front view when the side change is small or missing', () => {
-    const text = 'You drifted out of your upright posture 42% of the time you sat naturally.'
+    const text = 'You drifted out of your upright posture 42% of the time you worked.'
     expect(scanInsight(FRONT, { cvaDropDeg: 1 })).toBe(text)
     expect(scanInsight(FRONT, null)).toBe(text)
   })

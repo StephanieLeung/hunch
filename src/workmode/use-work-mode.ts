@@ -8,15 +8,21 @@
  * window while the app tab is hidden (timers in a hidden tab are throttled).
  *
  * Pausing turns the camera off, so the widget's "Not watching right now" is true.
+ *
+ * It also keeps one drift summary per work session (every readable frame vs the
+ * baseline, across pause/resume): how the user really sits, for the plan.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PostureStatus } from '../components/coach/types'
 import {
+  createDriftAccumulator,
   useVisionEvents,
   useVisionFrames,
   useVisionSnapshot,
   type Baseline,
+  type DriftAccumulator,
+  type DriftSummary,
   type UseVisionEngine,
   type WorkModeHandle,
 } from '../vision/engine'
@@ -35,6 +41,11 @@ export interface WorkStats {
 /** Router state /work hands to /session when a stretch break starts. */
 export interface SessionHandoff {
   workMode?: WorkStats
+  /**
+   * The plan rebuild was still running when the break started. It keeps going (and saves) after
+   * /work unmounts, so /session's start screen waits for the new plan instead of the break waiting.
+   */
+  planRebuilding?: boolean
 }
 
 export interface UseWorkModeOptions {
@@ -64,6 +75,8 @@ export interface UseWorkMode {
   /** "Later": push the break back by WORK_MODE.snoozeMs. */
   snooze(): void
   stats(): WorkStats
+  /** How the user has sat this work session vs their baseline; null before the first start. */
+  drift(): DriftSummary | null
 }
 
 interface Readout {
@@ -89,6 +102,8 @@ export function useWorkMode({ vision, baseline, voice, onBreakDue }: UseWorkMode
   const timerRef = useRef<BreakTimer | null>(null)
   /** Nudges and tracked time from earlier runs (before a pause). */
   const bankedRef = useRef({ nudges: 0, trackedMs: 0 })
+  /** This work session's drift; every run (start, each resume) adds to it. */
+  const driftRef = useRef<DriftAccumulator | null>(null)
   /** Frame timestamp when a person was last readable. */
   const lastSeenRef = useRef(0)
   /** A slouch_start with no slouch_end since: the next nudge says "still". */
@@ -140,7 +155,8 @@ export function useWorkMode({ vision, baseline, voice, onBreakDue }: UseWorkMode
     if (engine.status !== 'running') return false
     stillSlouchedRef.current = false
     lastSeenRef.current = performance.now()
-    taskRef.current = engine.startWorkMode(baseline)
+    if (driftRef.current?.baseline !== baseline) driftRef.current = createDriftAccumulator(baseline)
+    taskRef.current = engine.startWorkMode(baseline, { drift: driftRef.current })
     return true
   }, [baseline, cameraOn, engine])
 
@@ -172,6 +188,7 @@ export function useWorkMode({ vision, baseline, voice, onBreakDue }: UseWorkMode
     if (phaseRef.current === 'running' || phaseRef.current === 'starting') return true
     setPhase('starting')
     bankedRef.current = { nudges: 0, trackedMs: 0 }
+    driftRef.current = null
     breakFiredRef.current = false
     setBreakDue(false)
     if (!(await watch())) {
@@ -229,6 +246,8 @@ export function useWorkMode({ vision, baseline, voice, onBreakDue }: UseWorkMode
     return { minutes: t.trackedMs / 60_000, nudges: t.nudges }
   }, [totals])
 
+  const drift = useCallback(() => driftRef.current?.summary() ?? null, [])
+
   const shown = phase === 'running' && live ? live : frozen
   // While the camera is off or still starting, nothing is being watched.
   const status: PostureStatus =
@@ -253,5 +272,6 @@ export function useWorkMode({ vision, baseline, voice, onBreakDue }: UseWorkMode
     stop,
     snooze,
     stats,
+    drift,
   }
 }

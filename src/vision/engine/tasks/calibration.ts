@@ -1,6 +1,9 @@
 /**
  * Calibration task: "sit up straight" → baseline, then "sit naturally" → drift summary.
  * Wraps createFrontCalibration (calibration.ts) for the engine.
+ *
+ * `uprightOnly: true` ends right after the baseline (drift: null). Onboarding uses that:
+ * work mode measures the drift from real work instead (WorkModeHandle.drift()).
  */
 
 import {
@@ -16,8 +19,11 @@ import { createEmitter, type Listener, type Unsubscribe } from '../emitter'
 import type { EngineFrame, FrameTask } from '../types'
 
 export type CalibrationOutcome =
-  /** Both phases done. `drift` is the numbers-only summary for the Gemini plan. */
-  | { status: 'done'; baseline: Baseline; drift: DriftSummary }
+  /**
+   * Done. `drift` is the numbers-only summary for the Gemini plan, or null with
+   * `uprightOnly` (no natural phase was captured).
+   */
+  | { status: 'done'; baseline: Baseline; drift: DriftSummary | null }
   /** Too few usable frames in `phase` (ears/shoulders not visible). Ask the user to adjust and retry. */
   | { status: 'failed'; phase: CapturePhase; samples: number }
   | { status: 'cancelled' }
@@ -37,11 +43,14 @@ export type CalibrationTask = FrameTask & CalibrationHandle
 export interface CalibrationOptions {
   timing?: CaptureTiming
   maxFps?: number
+  /** Stop after the upright phase: just the baseline, no natural phase (drift: null). */
+  uprightOnly?: boolean
 }
 
 export function createCalibrationTask({
   timing = VISION.calibration,
   maxFps = VISION.maxFps,
+  uprightOnly = false,
 }: CalibrationOptions = {}): CalibrationTask {
   const capture = createFrontCalibration(timing)
   const baselines = createEmitter<Baseline>('vision:calibration')
@@ -63,8 +72,10 @@ export function createCalibrationTask({
       // Smoothed, like the slouch detector: the thresholds were tuned on smoothed values.
       // Frames without metrics still count as "no sample" so the clock keeps running.
       for (const ev of capture.update(frame.metrics ? frame.smoothed : null, frame.timestampMs)) {
-        if (ev.type === 'baseline') baselines.emit(ev.baseline)
-        else if (ev.type === 'failed') finish({ status: 'failed', phase: ev.phase, samples: ev.samples })
+        if (ev.type === 'baseline') {
+          baselines.emit(ev.baseline)
+          if (uprightOnly) finish({ status: 'done', baseline: ev.baseline, drift: null })
+        } else if (ev.type === 'failed') finish({ status: 'failed', phase: ev.phase, samples: ev.samples })
         else finish({ status: 'done', baseline: ev.baseline, drift: ev.summary })
       }
     },
@@ -72,7 +83,9 @@ export function createCalibrationTask({
     get finished() {
       return finished
     },
-    get state() {
+    get state(): CaptureState {
+      // An upright-only capture ends where the natural phase would start.
+      if (uprightOnly && finished && capture.state.phase === 'natural') return { phase: 'done', remainingMs: 0, samples: 0 }
       return capture.state
     },
     result,

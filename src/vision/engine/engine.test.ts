@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { createDriftAccumulator } from '../calibration'
 import { VISION } from '../config'
 import type { VisionEvent } from '../events'
 import { computeMetrics, type Landmark } from '../metrics'
@@ -92,7 +93,16 @@ describe('calibration', () => {
     expect(outcome.status).toBe('done')
     if (outcome.status !== 'done') return
     expect(outcome.baseline).toEqual(baseline)
-    expect(outcome.drift.slouchFraction).toBeGreaterThan(0.5)
+    expect(outcome.drift?.slouchFraction).toBeGreaterThan(0.5)
+    expect(engine.active.calibration).toBeNull()
+  })
+
+  it('stops after the baseline with uprightOnly', async () => {
+    const { source, engine } = await setup()
+    const cal = engine.calibrate({ timing, uprightOnly: true })
+    feed(source, upright, 0, 1_000)
+    await expect(cal.result).resolves.toEqual({ status: 'done', baseline, drift: null })
+    expect(cal.state.phase).toBe('done')
     expect(engine.active.calibration).toBeNull()
   })
 
@@ -119,6 +129,24 @@ describe('work mode', () => {
     work.stop()
     expect(events).toEqual([{ type: 'slouch_start' }, { type: 'slouch_end' }])
     expect(engine.active.workMode).toBeNull()
+  })
+
+  it('summarizes the drift while working, across pause and resume', async () => {
+    const { source, engine } = await setup()
+    const drift = createDriftAccumulator(baseline, slouch)
+    const first = engine.startWorkMode(baseline, { slouch, drift })
+    feed(source, upright, 0, 900) // 10 frames
+    first.stop()
+    expect(first.drift()).toMatchObject({ samples: 10, slouchFraction: 0 })
+    const second = engine.startWorkMode(baseline, { slouch, drift })
+    feed(source, null, 1_000, 1_500) // nobody in frame: not counted
+    feed(source, slouched, 1_600, 2_500) // 10 frames
+    const d = second.drift()
+    expect(d.samples).toBe(20)
+    // The EMA eases from upright to slouched, so a little under half are past the threshold.
+    expect(d.slouchFraction).toBeGreaterThan(0.3)
+    expect(d.slouchFraction).toBeLessThanOrEqual(0.5)
+    expect(d.metrics.neckRatio.maxDeviation).toBeGreaterThan(0.2)
   })
 })
 

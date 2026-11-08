@@ -15,6 +15,7 @@
  *   const voice = createVoicePlayer({ mode: VOICE_MODE, fetchTts: coachApi.tts })
  *   voice.play('nudge.slouch')
  *   voice.play(e.correctionId, { ifIdle: true })   // drop it if something's already playing
+ *   voice.play('countdown.3', { interrupt: true })  // cut off whatever's playing: timing matters
  *   await voice.say(intro.text)
  *   voice.stop()
  */
@@ -51,6 +52,11 @@ export interface VoicePlayerOptions {
 export interface PlayOptions {
   /** Drop this line (resolve at once) when something is already playing or queued. For corrections. */
   ifIdle?: boolean
+  /**
+   * Cut off the current line and drop the queue, then play this one now. For lines tied to a
+   * moment, like the hold countdown, which would be wrong if they waited their turn.
+   */
+  interrupt?: boolean
 }
 
 export interface VoicePlayer {
@@ -147,8 +153,15 @@ export function createVoicePlayer({
     }
   }
 
+  function stop() {
+    generation++
+    for (const job of queue.splice(0)) job.done()
+    backend.cancel()
+  }
+
   function enqueue(run: Job['run'], options?: PlayOptions): Promise<void> {
     if (options?.ifIdle && (current || queue.length)) return Promise.resolve()
+    if (options?.interrupt) stop()
     return new Promise<void>((resolve) => {
       queue.push({ run, done: resolve })
       void pump()
@@ -158,11 +171,7 @@ export function createVoicePlayer({
   return {
     play: (id, options) => enqueue((isStale) => playStatic(id, isStale), options),
     say: (text, options) => enqueue((isStale) => playDynamic(text, isStale), options),
-    stop() {
-      generation++
-      for (const job of queue.splice(0)) job.done()
-      backend.cancel()
-    },
+    stop,
     get busy() {
       return current !== null || queue.length > 0
     },

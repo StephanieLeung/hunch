@@ -21,6 +21,7 @@ import {
   SessionSummary,
   SidewaysCheck,
   StepProgress,
+  WorkReport,
   WorkWidget,
   onboardingSteps,
   type CatPose,
@@ -28,7 +29,14 @@ import {
   type JourneyStage,
   type PostureStatus,
 } from '@/components/coach'
-import { MOCK_INSIGHT, MOCK_PLAN, MOCK_SUMMARY } from '@/components/coach/mock'
+import {
+  MOCK_INSIGHT,
+  MOCK_PLAN,
+  MOCK_STARTER_PLAN,
+  MOCK_STEADY_DRIFT,
+  MOCK_SUMMARY,
+  MOCK_WORK_DRIFT,
+} from '@/components/coach/mock'
 
 function Section({ id, title, note, children }: { id: string; title: string; note?: string; children: ReactNode }) {
   return (
@@ -254,11 +262,11 @@ export default function UiPreviewPage() {
 
       <Section id="onboarding" title="Onboarding" note="Step shell, camera stage in every state, the sideways check, discomfort picker and the plan-building wait.">
         <div className="flex flex-col gap-4">
-          <Specimen caption="StepProgress: front scan current">
+          <Specimen caption="StepProgress: posture scan current">
             <StepProgress steps={onboardingSteps('front')} />
           </Specimen>
-          <Specimen caption="StepProgress: discomfort current, side scan skipped">
-            <StepProgress steps={onboardingSteps('discomfort', ['side'])} />
+          <Specimen caption="StepProgress: discomfort current">
+            <StepProgress steps={onboardingSteps('discomfort')} />
           </Specimen>
         </div>
 
@@ -270,15 +278,6 @@ export default function UiPreviewPage() {
               detail="Tall and comfortable, shoulders relaxed."
               countdown={{ remainingMs: 3_200, totalMs: 5_000 }}
               media={<MockFeed pose="tall" />}
-            />
-          </Specimen>
-          <Specimen caption="capturing: natural">
-            <CameraStage
-              status="capturing"
-              prompt="Now sit naturally and work"
-              detail="Type, read, scroll. Just be yourself."
-              countdown={{ remainingMs: 21_000, totalMs: 30_000 }}
-              media={<MockFeed pose="slouch" />}
             />
           </Specimen>
           <Specimen caption="live">
@@ -381,6 +380,73 @@ export default function UiPreviewPage() {
               <WorkWidget status="good" nextBreakMs={0} breakDue onStartBreak={() => {}} onSnooze={() => {}} />
             </div>
           </Specimen>
+          {(
+            [
+              { caption: 'camera on: sitting tall', status: 'good', progress: 0, pose: 'tall' },
+              { caption: 'camera on: slouch building', status: 'good', progress: 0.55, pose: 'slouch' },
+              { caption: 'camera on: sustained slouch', status: 'slouching', progress: 1, pose: 'slouch' },
+            ] satisfies { caption: string; status: PostureStatus; progress: number; pose: CatPose }[]
+          ).map((s) => (
+            <Specimen key={s.caption} caption={s.caption}>
+              <div className="w-fit overflow-hidden rounded-xl border-2 border-ink/30 shadow-[0_12px_28px_-12px_rgba(33,53,83,0.45)]">
+                <WorkWidget
+                  status={s.status}
+                  nextBreakMs={18 * 60_000 + 40_000}
+                  camera={<MockFeed pose={s.pose} />}
+                  cameraOn
+                  onCameraToggle={() => {}}
+                  nudgeProgress={s.progress}
+                />
+              </div>
+            </Specimen>
+          ))}
+          <Specimen caption="resizable, like the PiP window (drag the corner)">
+            <div
+              data-testid="widget-resizable"
+              className="h-[180px] w-[320px] resize overflow-hidden rounded-xl border-2 border-ink/30 shadow-[0_12px_28px_-12px_rgba(33,53,83,0.45)]"
+            >
+              <WorkWidget
+                className="h-full w-full"
+                status="good"
+                nextBreakMs={18 * 60_000 + 40_000}
+                camera={<MockFeed pose="tall" />}
+                cameraOn
+                onCameraToggle={() => {}}
+                nudgeProgress={0.3}
+              />
+            </div>
+          </Specimen>
+        </div>
+      </Section>
+
+      <Section id="widget-notice" title="Widget notice" note="The plan rebuild in the widget: spinning while Gemini runs, sparkles for a few seconds once the new plan is saved.">
+        <div className="flex flex-wrap gap-6">
+          <Specimen caption="rebuilding">
+            <div className="w-fit overflow-hidden rounded-xl border-2 border-ink/30">
+              <WorkWidget status="good" nextBreakMs={600_000} notice={{ kind: 'working', text: 'Tailoring your plan…' }} />
+            </div>
+          </Specimen>
+          <Specimen caption="updated (slouching ground)">
+            <div className="w-fit overflow-hidden rounded-xl border-2 border-ink/30">
+              <WorkWidget status="slouching" nextBreakMs={600_000} notice={{ kind: 'done', text: 'Plan updated' }} />
+            </div>
+          </Specimen>
+        </div>
+      </Section>
+
+      <Section id="work-report" title="Work report" note="After work mode: what slipped (worst first, share of the time) and how the personalized plan differs from the starter plan.">
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Specimen caption="personalized: posture + plan changes">
+            <WorkReport drift={MOCK_WORK_DRIFT} minutesLabel="42 min" before={MOCK_STARTER_PLAN} after={MOCK_PLAN} />
+          </Specimen>
+          <div className="flex flex-col gap-6">
+            <Specimen caption="stopped before the plan was personalized">
+              <WorkReport drift={MOCK_WORK_DRIFT} minutesLabel="6 min" />
+            </Specimen>
+            <Specimen caption="posture held">
+              <WorkReport drift={MOCK_STEADY_DRIFT} minutesLabel="25 min" />
+            </Specimen>
+          </div>
         </div>
       </Section>
 

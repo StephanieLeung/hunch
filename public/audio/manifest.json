@@ -38,5 +38,18 @@
   "triceps_overhead.elbow_up": "8e70f64525da4283",
   "triceps_overhead.hand_behind_head": "ea6dc8f7a388dc01",
   "triceps_overhead.elbow_in": "825c92ce211bd022",
-  "triceps_overhead.hold_elbow": "17dae0877e090f66"
+  "triceps_overhead.hold_elbow": "17dae0877e090f66",
+  "side.left_first": "ba4bfdfb43cd6b38",
+  "side.right_first": "c5b3c6bec7364e6b",
+  "side.left": "fdb17b73158a365f",
+  "side.right": "c3c7abeaf62c9bef",
+  "stretch.neck_tilt": "d2dc86b00cbc4878",
+  "stretch.side_reach": "cb29e7c070e2e3a9",
+  "stretch.chest_opener": "2e8b9571f2b63bdf",
+  "stretch.shoulder_shrug": "fd345d3307d07c0b",
+  "stretch.neck_rotation": "6674d9829334fe54",
+  "stretch.wrist_prayer": "b59cb1dee45d9028",
+  "stretch.upper_back_round": "517dbe89b4efb8de",
+  "stretch.triceps_overhead": "b608fb3219e80f1c",
+  "plan.updated": "6209c8fd33570a66"
 }
