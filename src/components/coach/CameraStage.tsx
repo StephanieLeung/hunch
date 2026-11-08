@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Check, CameraOff, Lock, ScanFace } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Cat } from './Cat'
@@ -18,6 +18,8 @@ export interface CameraStageProps {
   countdown?: { remainingMs: number; totalMs: number }
   /** Shown on failed / blocked. */
   onRetry?: () => void
+  /** What went wrong when the camera didn't start (status `blocked`). Defaults to a permission block. */
+  problem?: { title: string; body: string }
   className?: string
 }
 
@@ -46,13 +48,31 @@ function CountdownRing({ remainingMs, totalMs }: { remainingMs: number; totalMs:
   )
 }
 
-function StageMessage({ icon, title, body, action }: { icon: ReactNode; title: string; body: string; action?: ReactNode }) {
+function StageMessage({
+  icon,
+  title,
+  body,
+  action,
+  alert = false,
+}: {
+  icon: ReactNode
+  title: string
+  body: string
+  action?: ReactNode
+  /** Announce it when it appears (a failure the user didn't ask for). */
+  alert?: boolean
+}) {
   return (
-    <div className="absolute inset-0 grid place-items-center bg-sky-field/95 p-6 text-center">
-      <div className="flex max-w-sm flex-col items-center gap-3">
-        {icon}
-        <p className="font-display text-2xl leading-tight font-bold text-ink">{title}</p>
-        <p className="text-sm text-ink">{body}</p>
+    <div
+      className="absolute inset-0 grid place-items-center bg-sky-field/95 p-4 text-center @sm:p-6"
+      role={alert ? 'alert' : undefined}
+    >
+      {/* A phone-width stage is only ~260px tall: drop the icon and step the title down so the
+          button still fits. */}
+      <div className="flex max-w-sm flex-col items-center gap-2 @sm:gap-3">
+        <div className="hidden @sm:block">{icon}</div>
+        <p className="font-display text-xl leading-tight font-bold text-ink @sm:text-2xl">{title}</p>
+        <p className="text-ink">{body}</p>
         {action}
       </div>
     </div>
@@ -67,13 +87,28 @@ export function CameraStage({
   detail,
   countdown,
   onRetry,
+  problem,
   className,
 }: CameraStageProps) {
+  // The button that started the capture is gone once it fails: give focus to "Try again" so it
+  // isn't dropped on the page. Only on the change into failure (not a stage that mounts failed),
+  // and only if nothing else has focus.
+  const retryRef = useRef<HTMLButtonElement>(null)
+  const prevStatus = useRef(status)
+  useEffect(() => {
+    const was = prevStatus.current
+    prevStatus.current = status
+    if (was === status || (status !== 'failed' && status !== 'blocked')) return
+    const active = document.activeElement
+    if (!active || active === document.body) retryRef.current?.focus({ preventScroll: true })
+  }, [status])
+
   const retry = onRetry && (
     <button
+      ref={retryRef}
       type="button"
       onClick={onRetry}
-      className="mt-1 inline-flex h-10 items-center rounded-full border-2 border-navy bg-primary px-5 text-sm font-semibold text-navy outline-none hover:bg-pink-hover focus-visible:ring-[3px] focus-visible:ring-ink/45 focus-visible:ring-offset-2 focus-visible:ring-offset-sky-field"
+      className="mt-1 inline-flex h-11 items-center rounded-full border-2 border-navy bg-primary px-6 font-semibold text-navy shadow-[0_4px_12px_-4px_rgba(33,53,83,0.4)] outline-none hover:bg-pink-hover focus-visible:ring-[3px] focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-sky-field"
     >
       Try again
     </button>
@@ -82,7 +117,7 @@ export function CameraStage({
   return (
     <div
       className={cn(
-        'relative aspect-[4/3] w-full overflow-hidden rounded-[1.75rem] border-[3px] border-ink bg-navy-deep dark:border-ink/70',
+        '@container relative aspect-[4/3] w-full overflow-hidden rounded-[1.75rem] border-[3px] border-ink bg-navy-deep dark:border-ink/70',
         className,
       )}
     >
@@ -93,9 +128,9 @@ export function CameraStage({
       {/* Instruction, announced when it changes */}
       <div aria-live="polite" className="pointer-events-none absolute inset-x-0 top-4 flex justify-center px-4">
         {status === 'capturing' && prompt && (
-          <div className="flex max-w-md flex-col items-center rounded-3xl border-2 border-navy bg-butter px-6 py-3 text-center shadow-[0_8px_20px_-8px_rgba(18,50,80,0.6)]">
+          <div key={prompt} className="animate-pop flex max-w-md flex-col items-center rounded-3xl border-2 border-navy bg-butter px-6 py-3 text-center shadow-[0_8px_20px_-8px_rgba(18,50,80,0.6)]">
             <span className="font-display text-2xl leading-tight font-bold text-navy sm:text-3xl">{prompt}</span>
-            {detail && <span className="text-sm text-navy">{detail}</span>}
+            {detail && <span className="text-base text-navy">{detail}</span>}
           </div>
         )}
       </div>
@@ -107,8 +142,8 @@ export function CameraStage({
       )}
 
       {(status === 'live' || status === 'capturing') && (
-        <p className="absolute bottom-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-navy/85 px-3 py-1.5 text-xs font-semibold text-white">
-          <Lock className="size-3.5" aria-hidden />
+        <p className="absolute bottom-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-navy/90 px-3.5 py-2 text-base font-semibold text-white">
+          <Lock className="size-4" aria-hidden />
           Video stays on this laptop
         </p>
       )}
@@ -123,9 +158,10 @@ export function CameraStage({
       {status === 'blocked' && (
         <StageMessage
           icon={<CameraOff className="size-10 text-ink" aria-hidden />}
-          title="The camera is blocked"
-          body="Allow camera access from the icon in your address bar, then try again."
+          title={problem?.title ?? 'The camera is blocked'}
+          body={problem?.body ?? 'Allow camera access from the icon in your address bar, then try again.'}
           action={retry}
+          alert
         />
       )}
       {status === 'failed' && (
@@ -134,6 +170,7 @@ export function CameraStage({
           title="We couldn't see your ears and shoulders"
           body="Sit back a little so your head and both shoulders fit in the frame, then try again."
           action={retry}
+          alert
         />
       )}
       {status === 'done' && (
@@ -144,7 +181,7 @@ export function CameraStage({
             </span>
           }
           title="Got it"
-          body="That's all we needed."
+          body="That's your upright posture. The camera is off now."
         />
       )}
     </div>

@@ -37,7 +37,7 @@ export function ThemeMenu({ className }: { className?: string }) {
             type="button"
             aria-label={`Theme: ${label}`}
             className={cn(
-              'inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border bg-card/60 text-muted-foreground outline-none transition-colors hover:bg-card hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ink/45 data-[popup-open]:bg-card data-[popup-open]:text-foreground',
+              'inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border bg-card/60 text-muted-foreground outline-none transition-colors hover:bg-card hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ink data-[popup-open]:bg-card data-[popup-open]:text-foreground',
               className,
             )}
           >
@@ -77,7 +77,7 @@ export function ThemeSegmented({ className }: { className?: string }) {
             className={cn(
               // relative: keeps the sr-only input inside the label, so focusing it never scrolls the page
               'relative inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border-2 px-4 text-sm font-semibold transition-colors duration-150',
-              'has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ink/45',
+              'has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ink',
               checked ? 'border-navy bg-butter text-navy' : 'border-transparent text-muted-foreground hover:text-foreground',
             )}
           >

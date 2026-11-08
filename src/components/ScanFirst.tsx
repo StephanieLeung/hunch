@@ -8,7 +8,7 @@ export function ScanFirst({ reason }: { reason: string }) {
     <div className="mx-auto flex max-w-md flex-col items-center gap-4 px-4 py-16 text-center">
       <Cat pose="tall" className="size-28" />
       <h1 className="text-4xl leading-none font-bold text-foreground">Scan first</h1>
-      <p className="text-base text-muted-foreground">{reason} The scan takes about a minute.</p>
+      <p className="text-lg text-muted-foreground">{reason} The scan takes five seconds.</p>
       <Link to="/scan" className={buttonVariants({ size: 'lg' })}>
         Start your posture scan
       </Link>

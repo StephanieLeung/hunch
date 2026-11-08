@@ -222,15 +222,15 @@ export function ToastProvider({
 
 /**
  * Per-type visual config. Body uses the neutral popover surface — the type
- * is conveyed by a thin colored left-edge accent and the icon glyph alone,
+ * is conveyed by the icon glyph and its colour (plus the title's words),
  * not by tinting the title text or stamping a chunky colored block behind
  * the icon. Cleaner read; doesn't compete with the page underneath.
  */
 const TOAST_CONFIG = {
-  success: { Icon: CheckCircleIcon, accent: 'bg-success', icon: 'text-success' },
-  error:   { Icon: AlertCircleIcon, accent: 'bg-destructive', icon: 'text-destructive' },
-  warning: { Icon: AlertTriangleIcon, accent: 'bg-warning', icon: 'text-warning' },
-  info:    { Icon: InfoIcon, accent: 'bg-info', icon: 'text-info' },
+  success: { Icon: CheckCircleIcon, icon: 'text-success' },
+  error:   { Icon: AlertCircleIcon, icon: 'text-destructive' },
+  warning: { Icon: AlertTriangleIcon, icon: 'text-warning' },
+  info:    { Icon: InfoIcon, icon: 'text-info' },
 } as const
 
 interface ToastItemProps {
@@ -239,7 +239,7 @@ interface ToastItemProps {
 }
 
 function ToastItem({ toast, onDismiss }: ToastItemProps): React.ReactElement {
-  const { Icon, accent, icon } = TOAST_CONFIG[toast.type]
+  const { Icon, icon } = TOAST_CONFIG[toast.type]
   const [exiting, setExiting] = useState(false)
 
   // Animate out before removing.
@@ -254,9 +254,9 @@ function ToastItem({ toast, onDismiss }: ToastItemProps): React.ReactElement {
     <div
       className={`
         pointer-events-auto
-        relative flex items-start gap-2.5 min-w-[260px] max-w-[360px]
-        overflow-hidden rounded-lg border border-border bg-popover
-        text-popover-foreground pl-3.5 pr-2 py-2.5 shadow-lg
+        relative flex items-start gap-3 min-w-[260px] max-w-[380px]
+        overflow-hidden rounded-3xl border-2 border-ink bg-popover
+        text-popover-foreground pl-4 pr-2 py-3 shadow-[0_8px_20px_-8px_rgba(18,50,80,0.6)]
         ${exiting
           ? 'animate-out fade-out-0 slide-out-to-right-2 duration-150'
           : 'animate-in fade-in-0 slide-in-from-right-2 duration-200'
@@ -264,13 +264,11 @@ function ToastItem({ toast, onDismiss }: ToastItemProps): React.ReactElement {
       `}
       role="alert"
     >
-      {/* Colored left-edge accent — the only chrome that reflects the type. */}
-      <span className={`absolute inset-y-0 left-0 w-[3px] ${accent}`} aria-hidden />
-      <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${icon}`} />
+      <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${icon}`} aria-hidden />
       <div className="flex-1 min-w-0">
-        <p className="text-[13px] font-medium leading-tight">{toast.title}</p>
+        <p className="text-base font-semibold leading-snug">{toast.title}</p>
         {toast.description && (
-          <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
+          <p className="mt-0.5 text-sm leading-snug text-muted-foreground">
             {toast.description}
           </p>
         )}

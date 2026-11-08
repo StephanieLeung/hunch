@@ -1,5 +1,5 @@
-import type { CSSProperties, ReactNode } from 'react'
-import { Clock, LoaderCircle, Lock, Pause, Play, Sparkles, Square, Video, VideoOff } from 'lucide-react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Check, Clock, LoaderCircle, Lock, Pause, Play, Square, Video, VideoOff } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Cat, type CatPose } from './Cat'
 import { formatClock } from './format'
@@ -62,7 +62,7 @@ const u = (n: number) => `calc(var(--u) * ${n})`
 const SCALE: CSSProperties = { ['--u' as string]: 'min(calc(100cqw / 320), calc(100cqh / 180))' }
 
 const BUTTON =
-  'inline-flex shrink-0 items-center rounded-full border-2 border-ink bg-card font-semibold text-ink outline-none transition-colors hover:bg-sky-field focus-visible:ring-[3px] focus-visible:ring-ink/45 disabled:pointer-events-none disabled:opacity-50'
+  'inline-flex shrink-0 items-center rounded-full border-2 border-ink bg-card font-semibold text-ink outline-none transition-colors hover:bg-sky-field focus-visible:ring-[3px] focus-visible:ring-ink disabled:pointer-events-none disabled:opacity-50'
 const buttonSize: CSSProperties = { height: u(32), gap: u(6), paddingInline: u(12), fontSize: u(12) }
 const icon = (n: number): CSSProperties => ({ width: u(n), height: u(n) })
 
@@ -100,6 +100,21 @@ export function WorkWidget({
   const paused = status === 'paused'
   const showCamera = cameraOn && camera !== undefined
 
+  // The cat settles once when the user sits back up (slouching → good), so the animation is the
+  // recovery and ends on the cat sitting tall. It never replays on the way down into a slouch.
+  const [settling, setSettling] = useState(false)
+  const lastStatus = useRef(status)
+  const settleTimer = useRef<number | undefined>(undefined)
+  useEffect(() => {
+    const recovered = lastStatus.current === 'slouching' && status === 'good'
+    lastStatus.current = status
+    if (!recovered) return
+    window.clearTimeout(settleTimer.current)
+    setSettling(true)
+    settleTimer.current = window.setTimeout(() => setSettling(false), 420)
+  }, [status])
+  useEffect(() => () => window.clearTimeout(settleTimer.current), [])
+
   return (
     // The wrapper is the size container; the section fills it and reads its size via --u.
     <div className={cn('h-[180px] w-[320px] [container-type:size]', className)}>
@@ -129,7 +144,11 @@ export function WorkWidget({
               {camera}
             </CameraFrame>
           ) : (
-            <Cat pose={copy.pose} className="shrink-0" style={{ ...icon(118), translate: `0 ${u(8)}` }} />
+            <Cat
+              pose={copy.pose}
+              className={cn('shrink-0', settling && 'animate-settle')}
+              style={{ ...icon(118), translate: `0 ${u(8)}` }}
+            />
           )}
           <div className="flex min-w-0 flex-col" style={{ gap: u(2) }} aria-live="polite">
             <p
@@ -157,7 +176,7 @@ export function WorkWidget({
                 {notice.kind === 'working' ? (
                   <LoaderCircle className="shrink-0 animate-spin motion-reduce:animate-none" style={icon(12)} aria-hidden />
                 ) : (
-                  <Sparkles className="shrink-0" style={icon(12)} aria-hidden />
+                  <Check className="shrink-0" strokeWidth={3} style={icon(12)} aria-hidden />
                 )}
                 {notice.text}
               </p>

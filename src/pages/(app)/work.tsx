@@ -19,13 +19,14 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { LoaderCircle, Sparkles, Video, VideoOff } from 'lucide-react'
+import { Video, VideoOff } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button, buttonVariants } from '@/components/ui'
-import { Cat, WorkReport, WorkWidget, formatClock, formatMinutes, type WidgetNotice } from '@/components/coach'
+import { Cat, CatLoading, WorkReport, WorkWidget, formatClock, formatMinutes, type WidgetNotice } from '@/components/coach'
 import { ScanFirst } from '@/components/ScanFirst'
 import { DEBUG_OVERLAY, VOICE_MODE } from '@/config'
 import { APP_NAME } from '@/constants'
+import { cameraErrorCopy } from '@/lib/camera-error'
 import { useProfile, type ProfileData } from '@/lib/coach-data'
 import { usePersonalizePlan } from '@/lib/use-personalize-plan'
 import { cn } from '@/lib/utils'
@@ -48,7 +49,7 @@ import { useWorkMode, type SessionHandoff } from '@/workmode/use-work-mode'
 
 export default function WorkPage() {
   const { status, data: profile } = useProfile()
-  if (status === 'loading') return null
+  if (status === 'loading') return <CatLoading />
   const baseline = profile?.baseline ?? null
   if (!profile || !baseline) {
     return <ScanFirst reason="Work mode compares you with your own upright posture, so it needs your scan." />
@@ -99,6 +100,11 @@ function WorkMode({ baseline, profile }: { baseline: Baseline; profile: ProfileD
   // Say so when the plan is rebuilt: in the widget (where the user is looking), on this page,
   // and as a notification (this tab is usually hidden).
   const [planJustUpdated, setPlanJustUpdated] = useState(false)
+  // Read by the delayed scroll below, which mustn't re-run (and re-announce) when these change.
+  const holdScrollRef = useRef(false)
+  useEffect(() => {
+    holdScrollRef.current = inline || work.breakDue
+  }, [inline, work.breakDue])
   useEffect(() => {
     if (personalized.status !== 'done') return
     setPlanJustUpdated(true)
@@ -107,14 +113,25 @@ function WorkMode({ baseline, profile }: { baseline: Baseline; profile: ProfileD
     const close = showNotification('Your plan is updated', {
       body: personalized.insight ?? 'Hunch tailored your stretches to how you sat.',
       tag: 'hunch-plan',
-      onClick: () => document.getElementById('work-report')?.scrollIntoView({ behavior: 'smooth' }),
+      onClick: () => scrollToId('work-report', 'start'),
     })
+    // Bring the before/after into view on this page too, for whoever looks back at it. Not when
+    // the widget is inline on this page (it would scroll out of view), or while the break call
+    // at the top is up.
+    const scroll = window.setTimeout(() => {
+      if (!holdScrollRef.current) scrollToId('work-report', 'start')
+    }, 150)
     const t = window.setTimeout(() => setPlanJustUpdated(false), WORK_MODE.planNoticeMs)
     return () => {
+      window.clearTimeout(scroll)
       window.clearTimeout(t)
       close()
     }
   }, [personalized.status, personalized.insight, voice])
+  useEffect(() => {
+    if (work.breakDue && !inline) scrollToId('break-title', 'nearest')
+  }, [work.breakDue, inline])
+
   const widgetNotice: WidgetNotice | undefined =
     personalized.status === 'building'
       ? { kind: 'working', text: 'Tailoring your plan…' }
@@ -171,7 +188,7 @@ function WorkMode({ baseline, profile }: { baseline: Baseline; profile: ProfileD
       if (run !== startRunRef.current) return
       pip.close()
       // engine.error, not vision.error: this closure's `vision` is from before the click.
-      if (engine.error) setError(`Couldn't start the camera: ${engine.error.message}`)
+      if (engine.error) setError(cameraErrorCopy(engine.error))
     }
   }
 
@@ -205,7 +222,7 @@ function WorkMode({ baseline, profile }: { baseline: Baseline; profile: ProfileD
   async function resume() {
     setError(null)
     // The camera can fail to come back (e.g. a video call took it meanwhile): say so.
-    if (!(await work.resume()) && engine.error) setError(`Couldn't restart the camera: ${engine.error.message}`)
+    if (!(await work.resume()) && engine.error) setError(cameraErrorCopy(engine.error, 'restart'))
   }
 
   const active = work.phase === 'starting' || work.phase === 'running' || work.phase === 'paused'
@@ -240,7 +257,7 @@ function WorkMode({ baseline, profile }: { baseline: Baseline; profile: ProfileD
   )
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-8 sm:px-6 sm:py-10">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-4 py-8 sm:px-6 sm:py-10">
       <header className="flex flex-col gap-2">
         <h1 className="text-4xl leading-none font-bold text-foreground sm:text-5xl">Work mode</h1>
         <p className="max-w-2xl text-base text-muted-foreground">
@@ -253,16 +270,16 @@ function WorkMode({ baseline, profile }: { baseline: Baseline; profile: ProfileD
 
       {!active && work.phase !== 'stopped' && (
         <Card>
-          <div className="flex items-start gap-4">
-            <Cat pose="tall" className="size-20 shrink-0" />
-            <ul className="flex list-disc flex-col gap-1.5 pl-5 text-base text-foreground">
-              <li>Sit the way you did for your scan: it compares you with your own upright posture.</li>
-              <li>Switch to any tab or app. The floating window keeps watching.</li>
+          <div className="flex items-start gap-5">
+            <Cat pose="tall" className="size-24 shrink-0" />
+            <ul className="flex list-disc flex-col gap-2 pl-5 text-foreground marker:text-ink/50">
+              <li>Sit facing your screen, like you did for your scan. It compares you with your own upright posture.</li>
+              <li>Switch to any tab or app. The floating window stays on top and keeps watching.</li>
               <li>Pose detection runs on this laptop. The video never leaves it.</li>
             </ul>
           </div>
           {!pip.supported && (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-muted-foreground">
               Your browser can't open the floating window (it needs Chrome), so work mode runs on this page. Keep
               this tab visible.
             </p>
@@ -275,30 +292,46 @@ function WorkMode({ baseline, profile }: { baseline: Baseline; profile: ProfileD
         </Card>
       )}
 
-      {active && (
-        <Card>
-          {work.breakDue && (
-            <div
-              className="flex flex-wrap items-center gap-3 rounded-2xl border-2 border-ink bg-butter p-4 text-navy"
-              role="status"
-            >
-              <p className="mr-auto font-display text-2xl leading-tight font-bold">Time for a stretch break</p>
-              <Button variant="outline" onClick={snooze}>
-                Later
-              </Button>
+      {active && work.breakDue && (
+        // The break call: a butter field (coach speech) with the cat already mid-stretch. Its
+        // "Start stretching" is the page's one pink button while it's up.
+        <section
+          className="flex flex-col items-center gap-6 rounded-[2rem] border-2 border-navy bg-butter px-6 py-8 text-center text-navy sm:flex-row sm:px-8 sm:text-left"
+          role="status"
+          aria-labelledby="break-title"
+        >
+          <Cat pose="side_reach" className="size-36 shrink-0 sm:size-40" />
+          <div className="flex flex-1 flex-col items-center gap-4 sm:items-start">
+            <div className="flex flex-col gap-1.5">
+              <h2 id="break-title" className="text-4xl leading-none font-extrabold text-navy sm:text-5xl">
+                Time for a stretch break
+              </h2>
+              <p className="text-lg text-navy">
+                A couple of minutes, coached by voice.{' '}
+                {personalized.status === 'building' ? "We're just finishing your plan." : 'Your plan is ready.'}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
               <Button size="lg" onClick={startBreak}>
                 Start stretching
               </Button>
+              <Button variant="outline" size="lg" onClick={snooze}>
+                Later
+              </Button>
             </div>
-          )}
+          </div>
+        </section>
+      )}
 
-          <div className="flex items-center gap-4">
-            <Cat pose={work.phase === 'running' ? 'tall' : 'rest'} className="size-20 shrink-0" />
-            <div>
+      {active && (
+        <Card>
+          <div className="flex items-center gap-5">
+            <Cat pose={work.phase === 'running' ? 'tall' : 'rest'} className="size-24 shrink-0" />
+            <div className="flex flex-col gap-1">
               <p className="font-display text-3xl leading-tight font-bold text-foreground">
                 {work.phase === 'paused' ? 'Paused' : work.phase === 'starting' ? 'Starting…' : 'Work mode is on'}
               </p>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-muted-foreground">
                 {inline
                   ? 'Keep this tab visible: without the floating window, work mode only runs on this page.'
                   : 'The floating window is watching. Switch tabs and apps freely; closing it stops work mode.'}
@@ -306,9 +339,9 @@ function WorkMode({ baseline, profile }: { baseline: Baseline; profile: ProfileD
             </div>
           </div>
 
-          <PlanRebuild status={personalized.status} insight={personalized.insight} />
+          {personalized.status === 'building' && <PlanRebuilding />}
 
-          <dl className="grid grid-cols-3 gap-3">
+          <dl className="grid grid-cols-3 divide-x-2 divide-border border-y-2 border-border">
             <Stat label="At your desk" value={formatMinutes(work.trackedMs)} />
             <Stat label="Nudges" value={String(work.nudges)} />
             <Stat
@@ -336,7 +369,7 @@ function WorkMode({ baseline, profile }: { baseline: Baseline; profile: ProfileD
             <Button variant="outline" onClick={togglePause} disabled={work.phase === 'starting'}>
               {work.phase === 'paused' ? 'Resume' : 'Pause'}
             </Button>
-            {/* When the break is due, the banner's "Start stretching" is the one pink button. */}
+            {/* While the break call is up, its "Start stretching" is the pink button. */}
             {!work.breakDue && (
               <Button onClick={startBreak} disabled={work.phase === 'starting'}>
                 Stretch now
@@ -385,6 +418,7 @@ function WorkMode({ baseline, profile }: { baseline: Baseline; profile: ProfileD
             minutesLabel={formatMinutes(report.trackedMs)}
             before={personalized.before}
             after={personalized.status === 'done' ? personalized.plan : null}
+            insight={personalized.status === 'done' ? personalized.insight : undefined}
           />
         </div>
       ) : null}
@@ -394,7 +428,7 @@ function WorkMode({ baseline, profile }: { baseline: Baseline; profile: ProfileD
       )}
 
       {error && (
-        <p className="text-sm text-destructive" role="alert">
+        <p className="text-base text-destructive" role="alert">
           {error}
         </p>
       )}
@@ -431,47 +465,37 @@ function WidgetWithCamera({
   )
 }
 
-/** The plan rebuild, as it happens: a coach-speech (butter) box while it runs and once it's saved. */
-function PlanRebuild({ status, insight }: { status: string; insight?: string }) {
-  if (status !== 'building' && status !== 'done') return null
-  const building = status === 'building'
+/**
+ * While the plan rebuild runs: coach speech (butter) with the thinking cat. Once it's saved, the
+ * report below takes over with the full before/after.
+ */
+function PlanRebuilding() {
   return (
     <div className="flex items-center gap-4 rounded-3xl border-2 border-navy bg-butter px-5 py-4 text-navy" role="status">
-      <span className="grid size-10 shrink-0 place-items-center rounded-full border-2 border-navy bg-card">
-        {building ? (
-          <LoaderCircle className="size-5 animate-spin motion-reduce:animate-none" aria-hidden />
-        ) : (
-          <Sparkles className="size-5" aria-hidden />
-        )}
-      </span>
+      <Cat pose="neck_tilt" className="size-14 shrink-0 motion-safe:animate-[cat-think_2.4s_ease-in-out_infinite]" />
       <div className="min-w-0 flex-1">
-        <p className="font-display text-xl leading-tight font-bold">
-          {building ? 'Tailoring your plan to how you sit…' : 'Your plan is updated'}
-        </p>
-        <p className="text-sm">
-          {building
-            ? 'Hunch has watched you work for a bit. Building stretches for what it saw.'
-            : (insight ?? 'Your stretches now fit how you actually sat.')}{' '}
-          {!building && (
-            <a href="#work-report" className="font-semibold underline decoration-2 underline-offset-2">
-              See what changed
-            </a>
-          )}
-        </p>
+        <p className="font-display text-xl leading-tight font-bold">Tailoring your plan to how you sit…</p>
+        <p>Hunch has watched you work for a bit. Building stretches for what it saw.</p>
       </div>
     </div>
   )
 }
 
+/** Scrolls an element into view, without the glide for people who asked for reduced motion. */
+function scrollToId(id: string, block: ScrollLogicalPosition) {
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  document.getElementById(id)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block })
+}
+
 function Card({ children }: { children: ReactNode }) {
-  return <section className="flex flex-col gap-5 rounded-3xl border-2 border-border bg-card p-6">{children}</section>
+  return <section className="flex flex-col gap-6 rounded-3xl border-2 border-border bg-card p-6">{children}</section>
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl bg-muted px-4 py-3">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="font-display text-2xl leading-tight font-bold text-foreground tabular-nums">{value}</dd>
+    <div className="flex flex-col gap-0.5 px-4 py-3 first:pl-0">
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dd className="font-display text-3xl leading-tight font-bold text-foreground tabular-nums">{value}</dd>
     </div>
   )
 }

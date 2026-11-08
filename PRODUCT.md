@@ -8,7 +8,7 @@ web
 
 ## Users
 
-**Design priority: hackathon judges first.** The UI is optimized for a stranger's first two minutes: they sit down at our laptop, take a five-second scan, get a starter plan, see a nudge fire, watch the plan update from how they actually sat, and do one guided stretch. Every screen must make sense with no explanation from us.
+**Design priority: hackathon judges first.** We demo live and in person to a panel of judges. The UI is optimized for their first two minutes: someone sits down at our laptop (a teammate or a volunteer judge; not decided yet), takes a five-second scan, gets a starter plan, sees a nudge fire, watches the plan update from how they actually sat, and does one guided stretch. Every screen must make sense with no explanation from us.
 
 The people the product serves are those with desk jobs who get back and neck pain from sitting at a computer all day. They use it while working: a small widget stays on screen, and every 45 to 60 minutes it calls a stretch break. The judges' demo is a compressed run of that same flow (`?demo=1`).
 
@@ -33,7 +33,7 @@ Success: in the demo, a judge sees two moments, equally important. First, the pl
 - Desktop Chrome or another Chromium browser, on a laptop or desk webcam that sees the upper body. Picture-in-Picture is Chromium-only.
 - The user sits facing the screen throughout.
 - Work mode runs alongside other apps. The widget is small, and nudges have to be noticeable without being disruptive.
-- The demo runs on our own signed-in laptop. Venue lighting and Wi-Fi may be poor, so the models and audio are self-hosted.
+- The demo runs on our own signed-in laptop, and the panel gathers around its own screen (no projector). Venue lighting and Wi-Fi may be poor, so the models and audio are self-hosted.
 
 ## Capabilities and Constraints
 

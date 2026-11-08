@@ -40,11 +40,13 @@ function RepCounter({ count, target }: { count: number; target: number }) {
             className={cn(
               'size-4 rounded-full border-2 border-ink transition-colors duration-200',
               i < count ? 'bg-teal' : 'bg-card',
+              // The rep that just landed pops in.
+              i === count - 1 && 'animate-pop',
             )}
           />
         ))}
       </ol>
-      <p className="text-sm font-semibold text-muted-foreground">reps</p>
+      <p className="text-base font-semibold text-muted-foreground">reps</p>
     </div>
   )
 }
@@ -90,10 +92,10 @@ export function GuidedSession({
             </div>
             <div className="absolute bottom-3 left-3 flex items-end gap-2 rounded-3xl border-2 border-navy bg-sky p-2 pr-3">
               <Cat pose={demoPose} side={side} className="size-20 sm:size-24" />
-              <span className="pb-1 font-display text-sm font-bold text-navy">Like this</span>
+              <span className="pb-1 font-display text-lg leading-none font-bold text-navy">Like this</span>
             </div>
-            <p className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-navy/85 px-3 py-1.5 text-xs font-semibold text-white">
-              <Lock className="size-3.5" aria-hidden />
+            <p className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-navy/90 px-3.5 py-2 text-base font-semibold text-white">
+              <Lock className="size-4" aria-hidden />
               Video stays on this laptop
             </p>
           </div>
@@ -110,8 +112,8 @@ export function GuidedSession({
           {!reps && (
             <p
               className={cn(
-                'inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-semibold',
-                inPosition ? 'bg-teal text-navy' : 'bg-muted text-foreground',
+                'inline-flex items-center gap-2 rounded-full border-2 px-4 py-1.5 text-lg font-semibold',
+                inPosition ? 'border-navy bg-teal text-navy' : 'border-input bg-muted text-foreground',
               )}
             >
               <span aria-hidden className={cn('size-2.5 rounded-full border-2 border-current', inPosition ? 'bg-current' : 'bg-transparent')} />
@@ -122,7 +124,7 @@ export function GuidedSession({
           {/* Fixed height so captions never shift the layout */}
           <div className="flex min-h-20 w-full items-center" aria-live="polite">
             {correction && (
-              <p className="flex w-full items-start gap-2.5 rounded-2xl bg-butter px-4 py-3 text-base font-semibold text-navy">
+              <p className="flex w-full items-start gap-2.5 rounded-2xl bg-butter px-4 py-3 text-lg font-semibold text-navy">
                 <MessageCircle className="mt-0.5 size-5 shrink-0" aria-hidden />
                 {correction}
               </p>
@@ -146,7 +148,7 @@ export function GuidedSession({
         {upNext ? (
           <div className="mr-auto flex items-center gap-3">
             <Cat pose={upNext.stretchId} side={upNext.side} className="size-12" />
-            <p className="text-sm text-muted-foreground">
+            <p className="text-muted-foreground">
               Up next
               <span className="block font-display text-lg leading-tight font-bold text-foreground">
                 {STRETCHES[upNext.stretchId].name}
@@ -155,7 +157,7 @@ export function GuidedSession({
             </p>
           </div>
         ) : (
-          <p className="mr-auto text-sm text-muted-foreground">Last stretch. Almost there.</p>
+          <p className="mr-auto text-muted-foreground">Last stretch. Almost there.</p>
         )}
         {actions}
       </footer>

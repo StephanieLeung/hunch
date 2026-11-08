@@ -14,7 +14,7 @@ const STAGES: { id: JourneyStage; label: string; pose: CatPose }[] = [
 const NEXT: Record<JourneyStage, { title: string; body: string }> = {
   scan: {
     title: 'Start with a posture scan',
-    body: 'About a minute: sit tall for a few seconds, then tell us where it aches.',
+    body: 'Sit tall for five seconds, then tell us where it aches. That is all it takes to get a plan.',
   },
   plan: { title: 'Your plan is ready', body: 'Three or four stretches picked for how you sit. Take a look before you start.' },
   work: {
@@ -49,19 +49,31 @@ export function HomeHub({ stage, plan, name, action, planActions }: HomeHubProps
           return (
             <li key={s.id} className="flex flex-col items-center gap-2" aria-current={current ? 'step' : undefined}>
               <div className="flex h-16 items-end sm:h-20">
-                {current && <Cat pose={s.pose} className="size-16 sm:size-20" />}
+                {current && <Cat pose={s.pose} className="size-16 animate-rise sm:size-20" />}
               </div>
               <div className="flex w-full items-center">
-                <span className={cn('h-1 flex-1 rounded-full', i === 0 ? 'invisible' : done || current ? 'bg-ink' : 'bg-border')} />
+                <span
+                  className={cn(
+                    'h-1 flex-1 rounded-full',
+                    i === 0 ? 'invisible' : done || current ? 'bg-ink' : 'bg-border',
+                    (done || current) && 'animate-grow-x',
+                  )}
+                />
                 <span
                   className={cn(
                     'size-4 shrink-0 rounded-full border-2',
                     current ? 'border-ink bg-butter' : done ? 'border-ink bg-ink' : 'border-input bg-card',
                   )}
                 />
-                <span className={cn('h-1 flex-1 rounded-full', i === STAGES.length - 1 ? 'invisible' : done ? 'bg-ink' : 'bg-border')} />
+                <span
+                  className={cn(
+                    'h-1 flex-1 rounded-full',
+                    i === STAGES.length - 1 ? 'invisible' : done ? 'bg-ink' : 'bg-border',
+                    done && 'animate-grow-x',
+                  )}
+                />
               </div>
-              <span className={cn('text-sm', current ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
+              <span className={cn('text-base', current ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
                 {s.label}
                 {done && <span className="sr-only"> (done)</span>}
               </span>
@@ -75,7 +87,7 @@ export function HomeHub({ stage, plan, name, action, planActions }: HomeHubProps
           <h2 id="next-step" className="text-3xl leading-tight font-bold text-ink">
             {next.title}
           </h2>
-          <p className="max-w-md text-base text-ink">{next.body}</p>
+          <p className="max-w-md text-lg text-ink">{next.body}</p>
           <div className="pt-1">{action}</div>
         </section>
         <section className="flex flex-col gap-3 rounded-3xl border-2 border-border bg-card p-6" aria-labelledby="plan-preview">

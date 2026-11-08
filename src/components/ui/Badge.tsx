@@ -15,9 +15,9 @@ const VARIANTS: Record<Variant, string> = {
 }
 
 const SIZES: Record<Size, string> = {
-  default: 'px-2.5 py-0.5 text-xs',
-  sm: 'px-2 py-px text-[10px]',
-  lg: 'px-3 py-1 text-sm',
+  default: 'px-3 py-0.5 text-sm',
+  sm: 'px-2.5 py-0.5 text-xs',
+  lg: 'px-3.5 py-1 text-base',
 }
 
 export interface BadgeProps extends ComponentProps<'span'> {

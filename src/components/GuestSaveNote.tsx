@@ -28,7 +28,7 @@ export function GuestSaveNote({ variant, className }: { variant: keyof typeof CO
           type="button"
           onClick={() => setShowAuth(true)}
           // Inherits the line's color: it sits on the app background and on the sky panel on /home.
-          className="rounded-sm font-semibold underline decoration-2 underline-offset-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ink/45"
+          className="rounded-sm font-semibold underline decoration-2 underline-offset-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ink"
         >
           Sign in
         </button>{' '}

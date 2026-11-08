@@ -11,7 +11,7 @@
 import { Link } from 'react-router-dom'
 import { useAuthProfileReady } from 'deepspace'
 import { buttonVariants } from '@/components/ui'
-import { HomeHub } from '@/components/coach'
+import { CatLoading, HomeHub } from '@/components/coach'
 import { GuestSaveNote } from '@/components/GuestSaveNote'
 import { usePlan } from '@/lib/coach-data'
 
@@ -21,7 +21,7 @@ export default function HomePage() {
   const firstName = isSignedIn ? user?.name?.split(' ')[0] : undefined
 
   // Wait for the plan before picking a stage, so a returning user never flashes "start your scan".
-  if (status === 'loading') return null
+  if (status === 'loading') return <CatLoading />
 
   if (!plan) {
     return (

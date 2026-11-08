@@ -20,6 +20,7 @@ export { CameraStage, type CameraStatus, type CameraStageProps } from './CameraS
 export { SidewaysCheck, type SidewaysCheckProps } from './SidewaysCheck'
 export { DiscomfortPicker, type DiscomfortPickerProps } from './DiscomfortPicker'
 export { BuildingPlan } from './BuildingPlan'
+export { CatLoading } from './CatLoading'
 export { PlanView, type PlanViewProps } from './PlanView'
 export { WorkWidget, type WorkWidgetProps, type WidgetNotice } from './WorkWidget'
 export { WorkReport, type WorkReportProps } from './WorkReport'

@@ -56,17 +56,17 @@ typography:
     lineHeight: 1
     fontFeature: "tnum"
   body:
-    fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
-    fontSize: "15px"
+    fontFamily: "'Figtree', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontSize: "1.0625rem"
     fontWeight: 400
-    lineHeight: 1.5
+    lineHeight: 1.55
   lead:
-    fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
-    fontSize: "1.125rem"
+    fontFamily: "'Figtree', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontSize: "1.1875rem"
     fontWeight: 400
-    lineHeight: 1.625
+    lineHeight: 1.55
   label:
-    fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+    fontFamily: "'Figtree', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
     fontSize: "0.875rem"
     fontWeight: 600
     lineHeight: 1.25
@@ -157,7 +157,7 @@ Motion follows one authored moment per screen, eased out (cubic-bezier(0.16, 1, 
 - One parametric cat (`Cat`) is the mascot, the stretch illustration and the status indicator, in every surface including the Picture-in-Picture widget.
 - Navy (#213553) outlines and ink everywhere by day, pale chalk (#e2ebf6) at night; no black.
 - Flat colour fields and bordered cards; soft navy-alpha shadow only on the primary action and floating overlays.
-- Baloo 2 for display, titles and numerals; system UI for running text.
+- Baloo 2 for display, titles and numerals; Figtree for running text.
 - Pills for every action, chip and status; 1.5rem corners for cards.
 
 ## Colors
@@ -177,7 +177,7 @@ Pastel fields under navy ink, with three colours rationed by meaning.
 
 ### Neutral
 - **Sky Field** (sky): the hero and closing section fields, the good-posture widget ground, the active nav pill, the resting hold-ring track, meta chips. Sky Deep (sky-deep) is the scrollbar thumb.
-- **Navy Ink** (navy, exposed as the flipping `ink` token for page ink): all text, outlines, focus rings (at 45% alpha), the solid privacy section, the divider band under the hero. Use `ink` on the page and `navy` only on stickers (see Night). Navy Deep (navy-deep) backs the camera frame before video arrives.
+- **Navy Ink** (navy, exposed as the flipping `ink` token for page ink): all text, outlines, focus rings (solid), the solid privacy section, the divider band under the hero. Use `ink` on the page and `navy` only on stickers (see Night). Navy Deep (navy-deep) backs the camera frame before video arrives.
 - **Morning Paper** (background): the app ground; **White** (card) for cards and widget controls; **Mist** (secondary, muted) for secondary buttons and muted fields.
 - **Slate Ink** (muted-foreground): secondary copy, hints, paused numerals.
 - **Rain Border** (border) for resting card edges and dividers; **Steel Input** (input) for empty-state dashes, unchecked controls and the paused hold-ring track.
@@ -204,17 +204,17 @@ The dark theme flips only semantic tokens; the named palette (navy, sky, butter,
 ## Typography
 
 **Display Font:** Baloo 2 (self-hosted variable 500–800, with ui-rounded, SF Pro Rounded, system-ui)
-**Body Font:** system UI stack (system-ui, -apple-system, Segoe UI, Roboto)
+**Body Font:** Figtree (self-hosted variable 300–900, falling back to the system UI stack)
 
-**Character:** A plump, rounded display face that reads like the cat sounds, paired with plain system text so instructions stay quick and legible.
+**Character:** A plump, rounded display face that reads like the cat sounds, paired with Figtree: friendly and geometric without being a second rounded face, with tabular figures, and self-hosted so the demo laptop renders what we designed.
 
 ### Hierarchy
 - **Display** (800, clamp(3.25rem, 8.5vw, 6rem), 0.92, -0.02em): the landing hero headline only.
 - **Headline** (800, 3rem to 3.75rem at sm, 0.95): landing section headings; app page titles step down to 700 at 2.25–3rem.
 - **Title** (700, 1.25–1.5rem, tight): card titles, stretch names, status titles, capture prompts, step titles.
 - **Numeral** (700, 4.5rem hold timer, 1.875rem countdown, tabular): every timer and count. Times inline in running text switch to Baloo too.
-- **Body** (400, 15px, 1.5): running text; lead paragraphs at 1.125–1.25rem, 1.625, capped near 36rem.
-- **Label** (600, 0.75–0.875rem): buttons, chips, nav links, privacy line. Sentence case.
+- **Body** (400, 17px / 1.0625rem, 1.55): running text, and what `text-base` means in this app; lead paragraphs at `text-lg` (19px) to 1.25rem, capped near 36rem. Sized to read from about a metre, over someone's shoulder at a demo table.
+- **Label** (600, 0.875rem minimum for anything that carries meaning): chips, nav links, stat labels. Buttons are 1.0625rem (1.1875rem large); the camera privacy pill is 1rem. Sentence case. 0.75rem is for debug readouts only.
 
 ### Named Rules
 **The One Face Rule.** Baloo 2 is the only display family; h1–h3 get it from the base layer. Don't add a second display face or set running paragraphs in it.
@@ -223,7 +223,7 @@ The dark theme flips only semantic tokens; the named palette (navy, sky, butter,
 
 ## Layout
 
-Single column on mobile, splitting at lg (1024px) into two columns or a 3fr/2fr camera-and-coach grid. Content sits in a 7xl (80rem) container with 16px gutters, 32px from sm. Landing sections breathe at 80px vertical padding (96–112px at lg) and alternate full-bleed fields: sky, background, lilac, navy, sky. App screens use a 6xl container with 24px stacks. Inside cards: 20px by 16px padding (24px for the coach panel). The hero is a first-viewport composition: headline top-left, the stretching cat across the lower viewport, a navy band closing it. The work widget is fixed at 320 by 180px for Document Picture-in-Picture.
+Single column on mobile, splitting at lg (1024px) into two columns or a 3fr/2fr camera-and-coach grid. Content sits in a 7xl (80rem) container with 16px gutters, 32px from sm. Landing sections breathe at 80px vertical padding (96–112px at lg) and alternate full-bleed fields: sky, background, lilac, navy, sky. App screens use a 6xl container with 24px stacks. The moments people watch get one field each, with the cat at 9–13rem: the stretch-break start, the plan update and the session summary on sky, and the break call on butter (coach speech). Everything else in the app stays a calm white card. Camera steps (scan, settle) put the title and the main button beside the 4:3 frame from lg, so the button never sits below the fold. Inside cards: 20px by 16px padding (24px for the coach panel). The hero is a first-viewport composition: headline top-left, the stretching cat across the lower viewport, a navy band closing it. The work widget is fixed at 320 by 180px for Document Picture-in-Picture.
 
 ## Elevation & Depth
 
@@ -247,11 +247,11 @@ Round everywhere. Every action, chip, status pill, nav link and badge is a full 
 Plump, outlined pills that press down a pixel.
 - **Shape:** full pill, 2px border.
 - **Primary:** pink fill, navy text and 2px navy border, action-lift shadow, 44px tall (36px sm, 52px lg). The landing hero CTA is 56px tall in Baloo 2 at 1.25rem bold.
-- **Hover / Focus:** hover to Pink Pressed; active translates 1px down; focus shows a 3px navy ring at 45% with 2px offset. Disabled at 55% opacity.
+- **Hover / Focus:** hover to Pink Pressed; active translates 1px down; focus shows a solid 3px `ink` ring with 2px offset (navy by day, chalk at night). Disabled at 55% opacity.
 - **Outline:** white with a navy border, hover to sky. **Secondary:** mist fill, no border. **Ghost:** text only, hover to sky. **Link:** navy text with a 2px pink underline that turns navy on hover. Widget controls are 32px outline pills.
 
 ### Chips
-- **Style:** sky (amount) or lilac (sides) pills, navy 0.75rem semibold, no border. The in-session side badge adds a 2px navy border and Baloo 2.
+- **Style:** sky (amount) or lilac (sides) pills, navy 0.875rem semibold, no border. The in-session side badge adds a 2px navy border and Baloo 2.
 
 ### Cards / Containers
 - **Corner Style:** 1.5rem.
@@ -262,7 +262,7 @@ Plump, outlined pills that press down a pixel.
 
 ### Inputs / Fields
 - **Style:** selection is done with tiles, not form fields: native checkboxes hidden behind 1.5rem white tiles with a Baloo title, a hint and a round check.
-- **Focus:** the 3px navy/45 ring on the tile (has-focus-visible).
+- **Focus:** the solid 3px ink ring on the tile (has-focus-visible).
 - **Selected:** butter fill, navy border, navy check circle with a butter tick. Disabled at 60%.
 
 ### Navigation
@@ -277,7 +277,7 @@ Plump, outlined pills that press down a pixel.
 One parametric SVG with poses for tall, slouch, rest, away and every stretch, mirrored for the user's right side. Pose changes ease over 600ms on transform, path and position; `showLandmarks` adds teal joint dots outlined in navy. It faces the user like a mirror. It appears in the nav, as the stretch illustration, as the "Like this" guide over the camera, in empty and loading states, and as the widget's status.
 
 ### Hold Ring
-A 14px-stroke ring: sky track with a teal arc while holding; dashed Steel Input track with a dimmed navy arc, pause glyph and "Paused" label when out of position; a teal check disc with "Done" on completion. Centre numerals in Baloo 2.
+A 14px-stroke ring: sky track with a teal arc on a 19px ink edge while holding; dashed Steel Input track with a dimmed navy arc, pause glyph and "Paused" label when out of position; a teal check disc with "Done" on completion. Centre numerals in Baloo 2.
 
 ### Work Widget
 320 by 180px. The whole ground changes with status: sky when good, gold when slouching, mist when away or paused, crossfading over 500ms. The cat, a Baloo status title with a fill-or-empty dot, one line of copy, and a white strip with the break countdown and two outline pills.

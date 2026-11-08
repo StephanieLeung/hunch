@@ -47,6 +47,22 @@ export function HoldRing({ progress, remainingMs, state, className }: HoldRingPr
           strokeDasharray={paused ? '2 14' : undefined}
           strokeLinecap="round"
         />
+        {/* An ink edge under the teal arc (navy by day, chalk at night), so it reads on white and sky
+            (teal alone is ~1.4:1). */}
+        <circle
+          cx={100}
+          cy={100}
+          r={r}
+          fill="none"
+          strokeWidth={19}
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - p)}
+          className={cn(
+            'stroke-ink transition-[stroke-dashoffset,opacity] duration-300 ease-linear',
+            (paused || p === 0) && 'opacity-0',
+          )}
+        />
         <circle
           cx={100}
           cy={100}
@@ -64,10 +80,14 @@ export function HoldRing({ progress, remainingMs, state, className }: HoldRingPr
           )}
         />
       </svg>
+      {done && (
+        // One ripple out from the finished disc. Decorative: the state is in aria-valuetext.
+        <span aria-hidden className="pointer-events-none absolute inset-8 animate-ripple rounded-full border-[6px] border-teal" />
+      )}
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-1">
         {done ? (
           <>
-            <span className="grid size-16 place-items-center rounded-full border-2 border-navy bg-teal">
+            <span className="grid size-16 animate-pop place-items-center rounded-full border-2 border-navy bg-teal">
               <Check className="size-8 text-navy" strokeWidth={3} aria-hidden />
             </span>
             <span className="font-display text-lg font-bold text-foreground">Done</span>
@@ -82,7 +102,12 @@ export function HoldRing({ progress, remainingMs, state, className }: HoldRingPr
             >
               {secs}
             </span>
-            <span className="inline-flex items-center gap-1 text-sm font-semibold text-muted-foreground">
+            <span
+              className={cn(
+                'inline-flex items-center gap-1.5 text-lg font-semibold',
+                paused ? 'text-foreground' : 'text-muted-foreground',
+              )}
+            >
               {paused ? (
                 <>
                   <Pause className="size-4 fill-current" aria-hidden />

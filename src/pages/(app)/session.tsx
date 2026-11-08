@@ -16,10 +16,12 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { Lock, Volume2 } from 'lucide-react'
 import { Button, buttonVariants } from '@/components/ui'
-import { BuildingPlan, CameraStage, Cat, GuidedSession, PlanView, SessionSummary, type Plan } from '@/components/coach'
+import { BuildingPlan, CameraStage, Cat, CatLoading, GuidedSession, PlanView, SessionSummary, type Plan } from '@/components/coach'
 import { ScanFirst } from '@/components/ScanFirst'
 import { VOICE_MODE } from '@/config'
+import { cameraErrorCopy } from '@/lib/camera-error'
 import { coachApi, type SummaryRequest } from '@/lib/coach-api'
 import { useDataMode, useSaveSession, usePlan, useProfile, useSessionCount, type SaveSession } from '@/lib/coach-data'
 import {
@@ -68,7 +70,7 @@ export default function SessionPage() {
   const plan = usePlan()
   const profile = useProfile()
   const history = useSessionCount()
-  if (plan.status === 'loading' || profile.status === 'loading' || history.status === 'loading') return null
+  if (plan.status === 'loading' || profile.status === 'loading' || history.status === 'loading') return <CatLoading />
   if (!plan.data) return <ScanFirst reason="Your stretch session follows the plan your posture scan builds." />
   return (
     <Session
@@ -278,7 +280,7 @@ function Session({ plan, planPersonalized, baseline, areas, sessionNumber }: Ses
     if (!mountedRef.current || endedRef.current) return
     if (engine.status !== 'running') {
       backToReady()
-      setError(engine.error ? `Couldn't start the camera: ${engine.error.message}` : "We couldn't start the camera.")
+      setError(cameraErrorCopy(engine.error))
       return
     }
 
@@ -398,7 +400,7 @@ function Session({ plan, planPersonalized, baseline, areas, sessionNumber }: Ses
           total={finished.numbers.stretches.length}
           inPositionFraction={finished.numbers.inPositionFraction}
           nudges={handoff?.workMode?.nudges}
-          recap={finished.recap ?? 'Writing your recap…'}
+          recap={finished.recap}
           actions={
             <>
               <Link to="/home" className={buttonVariants({ variant: 'outline' })}>
@@ -411,7 +413,7 @@ function Session({ plan, planPersonalized, baseline, areas, sessionNumber }: Ses
           }
         />
         {saveFailed && (
-          <p className="mx-auto px-4 text-sm text-destructive" role="alert">
+          <p className="mx-auto px-4 text-destructive" role="alert">
             {mode === 'account'
               ? "We couldn't save this session to your account."
               : "We couldn't save this session in this browser."}
@@ -466,23 +468,25 @@ function Session({ plan, planPersonalized, baseline, areas, sessionNumber }: Ses
 
   if (phase === 'settle') {
     return (
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10">
-        <header className="flex flex-col gap-2">
+      <div className="mx-auto grid w-full max-w-6xl items-start gap-8 px-4 py-8 sm:px-6 sm:py-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-10">
+        <header className="flex flex-col gap-3 lg:order-2 lg:pt-2">
           <h1 className="text-4xl leading-none font-bold text-foreground sm:text-5xl">Get comfortable</h1>
-          <p className="max-w-2xl text-base text-muted-foreground">
+          <p className="max-w-2xl text-lg leading-relaxed text-muted-foreground">
             Sit the way you normally do, facing the screen. Each stretch is measured from how you sit right now.
           </p>
+          <div>
+            <Button variant="outline" onClick={end}>
+              End session
+            </Button>
+          </div>
         </header>
-        <CameraStage
-          media={<VisionView engine={engine} className="size-full" />}
-          status="capturing"
-          prompt="Sit comfortably"
-          detail="Face the screen and let your arms relax."
-        />
-        <div className="flex justify-end">
-          <Button variant="outline" onClick={end}>
-            End session
-          </Button>
+        <div className="lg:order-1">
+          <CameraStage
+            media={<VisionView engine={engine} className="size-full" />}
+            status="capturing"
+            prompt="Sit comfortably"
+            detail="Face the screen and let your arms relax."
+          />
         </div>
       </div>
     )
@@ -491,14 +495,46 @@ function Session({ plan, planPersonalized, baseline, areas, sessionNumber }: Ses
   // ready / starting
   const minutes = Math.max(1, Math.round(steps.reduce((ms, s) => ms + s.holdMs + 10_000, 0) / 60_000))
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-8 sm:px-6 sm:py-10">
-      <header className="flex flex-col gap-2">
-        <h1 className="text-4xl leading-none font-bold text-foreground sm:text-5xl">Stretch break</h1>
-        <p className="max-w-2xl text-base text-muted-foreground">
-          {activePlan.stretches.length} stretches, about {minutes} {minutes === 1 ? 'minute' : 'minutes'}. A voice talks you
-          through each one. The camera checks your form, and each hold only counts down while you're in position.
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-4 py-8 sm:px-6 sm:py-10">
+      {/* The break's opening: the cat in the first stretch on a sky field, with the one button. */}
+      <section className="flex flex-col items-center gap-6 rounded-[2rem] bg-sky-field px-6 py-8 sm:flex-row sm:items-center sm:gap-8 sm:px-10 sm:py-10">
+        <Cat
+          pose={waitingForPlan ? 'tall' : (activePlan.stretches[0]?.id ?? 'tall')}
+          className="size-44 shrink-0 sm:size-52"
+        />
+        <div className="flex w-full flex-col gap-5">
+          <div className="flex flex-col gap-2">
+            <h1 className="text-5xl leading-none font-extrabold text-ink sm:text-6xl">Stretch break</h1>
+            <p className="text-lg leading-relaxed text-ink">
+              {activePlan.stretches.length} stretches, about {minutes} {minutes === 1 ? 'minute' : 'minutes'}. Each hold
+              only counts down while you're in position.
+            </p>
+          </div>
+          <p className="flex items-start gap-3 rounded-3xl rounded-bl-md border-2 border-navy bg-butter px-4 py-3 text-lg font-semibold text-navy">
+            <Volume2 className="mt-0.5 size-6 shrink-0" aria-hidden />
+            Turn your sound on. I'll talk you through each stretch.
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button size="lg" loading={phase === 'starting' || waitingForPlan} onClick={() => void begin()}>
+              {phase === 'starting' ? 'Getting ready' : waitingForPlan ? 'Finishing your plan' : 'Start'}
+            </Button>
+            {waitingForPlan && (
+              <Button variant="ghost" size="lg" onClick={() => setWaitingForPlan(false)}>
+                Use my current plan
+              </Button>
+            )}
+            <span className="inline-flex items-center gap-1.5 text-ink/80">
+              <Lock className="size-4" aria-hidden />
+              The video never leaves this laptop.
+            </span>
+          </div>
+        </div>
+      </section>
+      {error && (
+        <p className="text-destructive" role="alert">
+          {error}
         </p>
-      </header>
+      )}
       {waitingForPlan ? (
         <BuildingPlan
           title="Finishing your new plan"
@@ -518,22 +554,6 @@ function Session({ plan, planPersonalized, baseline, areas, sessionNumber }: Ses
             <PlanView plan={activePlan} compact />
           </section>
         </>
-      )}
-      <div className="flex flex-wrap items-center justify-end gap-3">
-        <p className="mr-auto text-sm text-muted-foreground">Turn your sound on. The video never leaves this laptop.</p>
-        {waitingForPlan && (
-          <Button variant="ghost" onClick={() => setWaitingForPlan(false)}>
-            Use my current plan
-          </Button>
-        )}
-        <Button size="lg" loading={phase === 'starting' || waitingForPlan} onClick={() => void begin()}>
-          {phase === 'starting' ? 'Getting ready' : waitingForPlan ? 'Finishing your plan' : 'Start'}
-        </Button>
-      </div>
-      {error && (
-        <p className="text-sm text-destructive" role="alert">
-          {error}
-        </p>
       )}
     </div>
   )
