@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PlanSchema, TTS_MAX_CHARS } from './coach-schemas'
 import { fallbackIntro, fallbackPlan, fallbackSummary, toPlanStretch } from './fallbacks'
-import { DISCOMFORT_AREAS, type DiscomfortArea } from './stretch-library'
+import { DISABLED_STRETCH_IDS, DISCOMFORT_AREAS, type DiscomfortArea } from './stretch-library'
 import { SUMMARY_REQUEST } from './test-fixtures'
 
 /** Every subset of the discomfort areas (16 of them). */
@@ -12,11 +12,12 @@ function allAreaCombos(): DiscomfortArea[][] {
 }
 
 describe('fallbackPlan', () => {
-  it('returns a valid 4-stretch plan for every combination of areas', () => {
+  it('returns a valid 4-stretch plan with no disabled stretch for every combination of areas', () => {
     for (const areas of allAreaCombos()) {
       const plan = fallbackPlan(areas)
       expect(PlanSchema.safeParse(plan).success, areas.join(',')).toBe(true)
       expect(plan.stretches).toHaveLength(4)
+      for (const s of plan.stretches) expect(DISABLED_STRETCH_IDS).not.toContain(s.id)
     }
   })
 
@@ -31,7 +32,7 @@ describe('fallbackPlan', () => {
       'neck_tilt',
       'chest_opener',
       'shoulder_shrug',
-      'cross_body',
+      'side_reach',
     ])
   })
 

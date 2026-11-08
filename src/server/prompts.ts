@@ -5,7 +5,7 @@
 
 import type { DriftSummary } from '../vision/calibration'
 import { PLAN_STRETCHES, type IntroRequest, type PlanRequest, type SideChange, type SummaryRequest } from './coach-schemas'
-import { DISCOMFORT_AREA_LABELS, STRETCH_IDS, STRETCHES, type DiscomfortArea } from './stretch-library'
+import { DISCOMFORT_AREA_LABELS, PLAN_STRETCH_IDS, STRETCHES, type DiscomfortArea } from './stretch-library'
 
 export interface Prompt {
   system: string
@@ -67,8 +67,9 @@ function describeSide(side: SideChange | undefined): string[] {
   return lines.length ? ['Side view (profile scan):', ...lines] : []
 }
 
+/** Plan stretches only: Gemini never sees a disabled one. */
 function describeLibrary(): string[] {
-  return STRETCH_IDS.map((id) => {
+  return PLAN_STRETCH_IDS.map((id) => {
     const s = STRETCHES[id]
     const dose = s.kind === 'reps' ? `${s.reps} reps, holdSeconds is ignored` : `hold, ${s.sides === 'both' ? 'each side' : 'once'}`
     return `- ${id}: ${s.name}. Helps: ${listAreas(s.areas)}. (${dose})`

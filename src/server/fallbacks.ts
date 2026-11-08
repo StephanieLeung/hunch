@@ -4,7 +4,7 @@
  */
 
 import type { IntroRequest, Plan, PlanStretch, SummaryRequest } from './coach-schemas'
-import { DISCOMFORT_AREA_LABELS, STRETCHES, type DiscomfortArea, type StretchId } from './stretch-library'
+import { DISCOMFORT_AREA_LABELS, PLAN_STRETCH_IDS, STRETCHES, type DiscomfortArea, type StretchId } from './stretch-library'
 
 /** Fills `sides` and `reps` from the library. Shared with the Gemini path in coach-routes. */
 export function toPlanStretch(id: StretchId, reason: string, holdSeconds: number): PlanStretch {
@@ -18,8 +18,10 @@ export function toPlanStretch(id: StretchId, reason: string, holdSeconds: number
   }
 }
 
-/** Order used when nothing else decides (and to break ties). */
-const DEFAULT_ORDER: readonly StretchId[] = ['neck_tilt', 'chest_opener', 'shoulder_shrug', 'cross_body', 'side_reach']
+/** Order used when nothing else decides (and to break ties). Disabled stretches are dropped. */
+const DEFAULT_ORDER: readonly StretchId[] = (
+  ['neck_tilt', 'chest_opener', 'shoulder_shrug', 'cross_body', 'side_reach'] as const
+).filter((id) => PLAN_STRETCH_IDS.includes(id))
 const FALLBACK_PLAN_SIZE = 4
 
 function joinWords(words: string[]): string {
