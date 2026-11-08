@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest'
+import { PlanSchema, TTS_MAX_CHARS } from './coach-schemas'
+import { fallbackIntro, fallbackPlan, fallbackSummary, toPlanStretch } from './fallbacks'
+import { DISCOMFORT_AREAS, type DiscomfortArea } from './stretch-library'
+import { SUMMARY_REQUEST } from './test-fixtures'
+
+/** Every subset of the discomfort areas (16 of them). */
+function allAreaCombos(): DiscomfortArea[][] {
+  return Array.from({ length: 1 << DISCOMFORT_AREAS.length }, (_, mask) =>
+    DISCOMFORT_AREAS.filter((_, i) => mask & (1 << i)),
+  )
+}
+
+describe('fallbackPlan', () => {
+  it('returns a valid 4-stretch plan for every combination of areas', () => {
+    for (const areas of allAreaCombos()) {
+      const plan = fallbackPlan(areas)
+      expect(PlanSchema.safeParse(plan).success, areas.join(',')).toBe(true)
+      expect(plan.stretches).toHaveLength(4)
+    }
+  })
+
+  it('puts the best match first', () => {
+    expect(fallbackPlan(['neck']).stretches[0].id).toBe('neck_tilt')
+    expect(fallbackPlan(['upper_back']).stretches[0].id).toBe('chest_opener')
+    expect(fallbackPlan(['neck', 'shoulders']).stretches[0].id).toBe('shoulder_shrug')
+  })
+
+  it('falls back to the default order with nothing to go on', () => {
+    expect(fallbackPlan([]).stretches.map((s) => s.id)).toEqual([
+      'neck_tilt',
+      'chest_opener',
+      'shoulder_shrug',
+      'cross_body',
+    ])
+  })
+
+  it('is honest about wrists', () => {
+    const plan = fallbackPlan(['wrists'])
+    expect(plan.summary).toContain('None of these stretches target your wrists')
+    expect(plan.summary).toContain('balanced starter plan')
+  })
+
+  it('names the areas it focuses on', () => {
+    expect(fallbackPlan(['neck', 'upper_back']).summary).toContain('focused on your neck and upper back')
+  })
+})
+
+describe('toPlanStretch', () => {
+  it('fills sides from the library and reps only for rep stretches', () => {
+    expect(toPlanStretch('neck_tilt', 'r', 25)).toEqual({ id: 'neck_tilt', reason: 'r', holdSeconds: 25, sides: 'both' })
+    expect(toPlanStretch('shoulder_shrug', 'r', 20)).toMatchObject({ sides: 'none', reps: 10 })
+  })
+})
+
+describe('fallbackIntro / fallbackSummary', () => {
+  it('introduces the first stretch, and welcomes returning users back', () => {
+    expect(fallbackIntro({ stretches: ['chest_opener'], discomfortAreas: [] })).toContain('First up: chest opener.')
+    expect(fallbackIntro({ stretches: ['neck_tilt'], discomfortAreas: [], sessionNumber: 3 })).toMatch(/^Welcome back!/)
+  })
+
+  it('summarizes completion and average form over completed holds', () => {
+    const text = fallbackSummary(SUMMARY_REQUEST)
+    expect(text).toContain('You finished 2 of 3 stretches and held good form 85% of the time.')
+    expect(text.length).toBeLessThanOrEqual(TTS_MAX_CHARS)
+  })
+
+  it('gives a form tip when form was weak', () => {
+    const text = fallbackSummary({
+      stretches: [{ id: 'neck_tilt', completed: true, inPositionFraction: 0.4, corrections: 5 }],
+      durationSeconds: 60,
+    })
+    expect(text).toContain('settle into each position')
+  })
+
+  it('stays kind when nothing was completed', () => {
+    const text = fallbackSummary({
+      stretches: [{ id: 'neck_tilt', completed: false, inPositionFraction: 0, corrections: 0 }],
+      durationSeconds: 10,
+    })
+    expect(text).toContain('Thanks for giving it a go')
+  })
+})
