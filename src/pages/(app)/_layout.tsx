@@ -33,7 +33,11 @@ export default function AppLayout() {
       <AuthBoot>
         <div className="flex h-screen flex-col bg-background overflow-hidden">
           <Navigation />
-          <main className="flex-1 overflow-y-auto min-h-0">
+          {/* `relative` makes <main> the containing block for absolutely positioned
+              descendants (every `sr-only` label). Without it they position against the
+              page, and on a long page (/ui) the ones far down make the whole document
+              scroll too: a second scrollbar next to this one. */}
+          <main className="relative flex-1 overflow-y-auto min-h-0">
             <Suspense fallback={<div className="flex items-center justify-center h-full text-muted-foreground">Loading...</div>}>
               <Outlet />
             </Suspense>
