@@ -20,7 +20,7 @@ export interface GuidedSessionProps {
   /** Current correction caption (the line the voice is saying), or null. */
   correction?: string | null
   upNext?: { stretchId: StretchId; side?: Side } | null
-  /** Mirrored camera <video> + skeleton canvas. */
+  /** Camera <video> + skeleton canvas, unmirrored: the session mirrors it. */
   media?: ReactNode
   /** Skip / end controls. */
   actions?: ReactNode
