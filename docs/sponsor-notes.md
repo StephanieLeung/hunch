@@ -16,14 +16,14 @@ Raw material for the sponsor writeups. Add to it as things happen: what each too
 - **What it does:** the voice coach for all guidance, corrections and nudges.
 - **Model:** `eleven_flash_v2_5`, MP3 44.1 kHz (`src/server/elevenlabs.ts`).
 - **Static lines are pre-generated** (`npm run voice:generate`) into `public/audio/` and committed: stretch announcements, nudges, corrections, countdowns, session cues. A manifest stores a hash of (text, voice, model, voice settings) per line, so re-running only pays for lines that changed.
-- **Dynamic lines** (the Gemini-written intro and summary) go through `/api/coach/tts`: signed-in users only, capped at 600 characters, and the app falls back to the browser's free voice if TTS isn't configured.
+- **Dynamic lines** (the Gemini-written intro and summary) go through `/api/coach/tts`, for guests too: capped at 600 characters and rate-limited per IP and per account. The app falls back to the browser's free voice if TTS is off, over the limit or not configured.
 - **Guided session:** the coach announces each stretch (name, instruction, which side first). That, the form corrections ("Keep your shoulders down and level…", triggered by the camera's form checks), "Hold it there" and a 3-2-1 countdown are all pre-generated clips. The Gemini intro and recap are spoken through ElevenLabs TTS.
 - **Work mode:** the slouch nudges ("Quick posture check…") and the stretch-break reminder are ElevenLabs clips. They play from a floating Picture-in-Picture widget while you work in other apps. One queue means two lines never talk over each other.
 
 ## DeepSpace
 
 - **Hosting + worker:** a Hono app on Cloudflare Workers via DeepSpace; our `/api/coach/*` routes sit next to the platform routes in `worker.ts`.
-- **Auth:** sign-in is optional. ElevenLabs TTS checks the DeepSpace JWT (`resolveAuth`) and answers 401 without a signed-in user. The Gemini routes also serve guests, behind a per-IP limit: over it they answer with built-in text instead of calling Gemini, so nobody can burn our API keys from a found URL.
+- **Auth:** sign-in is optional. Every `/api/coach/*` route reads the DeepSpace JWT (`resolveAuth`) to tell guests from users, then rate-limits per IP or per account: over the limit, the Gemini routes answer with built-in text and TTS falls back to the browser voice, so nobody can burn our API keys from a found URL. Two server-side flags in the secrets store lock it down further: `GEMINI_REQUIRE_SIGN_IN` (Gemini for signed-in users only) and `AI_DISABLED` (no Gemini or ElevenLabs).
 - **Secrets:** Gemini and ElevenLabs keys live in the DeepSpace secrets store and only ever reach worker code.
 - **Data:** three collections (`profile`, `plan`, `sessions`), each readable and writable only by its owner. The DeepSpace server enforces it (`'own'` permissions on a server-stamped `userId`), so it doesn't rely on client filtering. Only numbers are stored: a posture baseline, drift percentages and plan choices, never video.
 - **To log:** first deploy to `hunch.app.space`.

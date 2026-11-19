@@ -3,6 +3,8 @@
  * (the dismissible sign-in overlay). Renders nothing when signed in.
  *
  * - `saved`: they have a plan in this browser only.
+ * - `savedUntailored`: the same, but the plan is the built-in one because the
+ *   server only runs Gemini for signed-in users (GEMINI_REQUIRE_SIGN_IN).
  * - `start`: nothing saved yet; for someone with an account who's signed out.
  */
 
@@ -12,6 +14,7 @@ import { cn } from '@/lib/utils'
 
 const COPY = {
   saved: { before: 'Saved in this browser only.', after: 'to keep it on any device.' },
+  savedUntailored: { before: 'Saved in this browser only.', after: 'to tailor this plan to you and keep it on any device.' },
   start: { before: 'No account needed. Have one?', after: 'to pick up your plan.' },
 } as const
 

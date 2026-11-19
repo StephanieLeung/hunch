@@ -39,12 +39,12 @@ Hunch is React and Vite on the front end, with MediaPipe pose detection running 
 
 - **Server.** The `/api/coach` routes run on DeepSpace's Cloudflare Worker (`src/server/`). They call Gemini and ElevenLabs, and the browser never calls either API directly.
 - **Secrets.** Our Gemini and ElevenLabs keys live in DeepSpace's secrets store.
-- **Auth.** Sign-in is optional, so anyone can try the whole loop. Signing in unlocks the ElevenLabs voice for the intro and recap and keeps your data across devices. Guests get a per-IP limit on the Gemini routes.
+- **Auth.** Sign-in is optional, so anyone can try the whole loop, voice included. Signing in keeps your data across devices. The Gemini and ElevenLabs routes are rate-limited per IP for guests and per account for signed-in users, and two server-side flags can lock them down further (see [Protecting the API quotas](#protecting-the-api-quotas)).
 - **Data.** Each user's baseline, stretch plan and session history are saved in DeepSpace collections. Server permissions let each user read and write only their own records. Only numbers are stored, never video.
 
 ## Try it
 
-Open https://hunch.app.space in a desktop or mobile browser with a camera. No account is needed, though signing in keeps your data across devices and unlocks the full voice. Two flags help you try it quickly:
+Open https://hunch.app.space in a desktop or mobile browser with a camera. No account is needed, though signing in keeps your data across devices. Two flags help you try it quickly:
 
 - `?demo=1` shrinks every timer to seconds for a quick run through the loop.
 - `?voice=browser` uses the browser's built-in voice instead of ElevenLabs.
@@ -53,13 +53,17 @@ Open https://hunch.app.space in a desktop or mobile browser with a camera. No ac
 
 ## Run it locally
 
-Requirements: Node 22.15+, 24 or 26, and npm 11.6+.
+Requirements: Node 22.15+, 24 or 26, npm 11.6+, and a [DeepSpace](https://docs.deep.space) account.
 
 ```sh
+git clone https://github.com/StephanieLeung/hackcamp-2026.git
+cd hackcamp-2026
 npm install
 npx deepspace auth login
 npx deepspace dev start
 ```
+
+Then open http://localhost:5173 in Chrome (work mode's floating window needs a Chromium browser).
 
 Server secrets live in the DeepSpace secrets store, not in the repo:
 
@@ -67,7 +71,11 @@ Server secrets live in the DeepSpace secrets store, not in the repo:
 npx deepspace secrets set GEMINI_API_KEY=... ELEVENLABS_API_KEY=... ELEVENLABS_VOICE_ID=...
 ```
 
-`.dev.vars` is generated from that store when the dev server starts. Never commit it. A running dev server only picks up secret changes after a restart.
+`.dev.vars` is generated from that store when the dev server starts. Never commit it. A running dev server only picks up secret changes after a restart. Teammates need to be added as collaborators on the DeepSpace app to read its secrets.
+
+No keys? The app still runs: the coach routes fall back to a built-in stretch plan and text, and the browser voice reads the intro and recap.
+
+While testing, add `?voice=browser&demo=1` to the URL. It saves ElevenLabs characters and shrinks the timers to seconds.
 
 To run your own copy, you need your own DeepSpace app. The `DEEPSPACE_APP_ID` in `wrangler.toml` belongs to the original deployment. See the [DeepSpace docs](https://docs.deep.space) for setup.
 
@@ -92,6 +100,44 @@ The vision debug page (`/debug`) and the UI preview (`/ui`) are for development.
 - `src/server/`: worker routes for Gemini and ElevenLabs, prompts, fallbacks and the stretch library
 
 `CLAUDE.md` has the full project plan. `DESIGN.md` covers the visual system, and `PRODUCT.md` covers users and voice.
+
+## Protecting the API quotas
+
+Gemini and ElevenLabs run on our own keys, so two server-side flags can lock them down if someone tries to burn through the quota. Both are off unless set.
+
+| Flag | When it's on |
+| --- | --- |
+| `GEMINI_REQUIRE_SIGN_IN` | Signed-out visitors get the built-in stretch plan instead of Gemini, but keep the ElevenLabs voice. Signed-in users still get both. |
+| `AI_DISABLED` | Nobody gets Gemini or ElevenLabs: everyone gets the built-in plan, and the browser voice reads the intro and recap. Wins over `GEMINI_REQUIRE_SIGN_IN`. |
+
+Only Gemini can cost money, and only if its Google project has billing on. ElevenLabs can't bill past our plan, so the worst case there is running out of monthly characters, after which everyone hears the browser voice until the quota resets.
+
+The flags live in the DeepSpace secrets store next to the API keys, so nobody can flip them from the browser. The live app picks up a change only on the next deploy, and deploy ships your current checkout, so update `main` first:
+
+```sh
+git checkout main && git pull
+
+# Turn a flag on (AI_DISABLED=1 switches the AI off completely)
+npx deepspace secrets set GEMINI_REQUIRE_SIGN_IN=1
+npx deepspace deploy
+
+# Turn it off again
+npx deepspace secrets set GEMINI_REQUIRE_SIGN_IN=0
+npx deepspace deploy
+
+# Check a flag's current value
+npx deepspace secrets get GEMINI_REQUIRE_SIGN_IN --plain
+```
+
+Local dev reads the same store, so a flag also applies to `npx deepspace dev start` after a restart. To try one locally without touching the live app, copy the store into a separate config:
+
+```sh
+npx deepspace secrets configs create dev --copy-from=prd
+npx deepspace secrets set AI_DISABLED=1 --config=dev
+npx deepspace dev start --secrets-config=dev
+```
+
+Rate limits are always on, whatever the flags say (`src/server/rate-limit.ts`). The Gemini routes (plan, intro and recap) share 30 calls an hour per guest IP and 30 per account, about 7 full loops. Voice (`/tts`) has its own 30 an hour per guest IP and 30 per account, about 15 sessions. Restarting or redeploying the worker resets the counts. Over a limit, the app quietly falls back to the built-in text or the browser voice.
 
 ## Status
 

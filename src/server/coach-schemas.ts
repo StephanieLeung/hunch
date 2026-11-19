@@ -228,8 +228,18 @@ export const TEXT_RESPONSE_JSON_SCHEMA = {
 // ---- Responses --------------------------------------------------------------
 
 export type CoachSource = 'gemini' | 'fallback'
-/** `rate_limited`: a signed-out guest went over GUEST_LIMIT (server/guest-limit.ts). */
-export type FallbackReason = 'no_api_key' | 'gemini_failed' | 'invalid_output' | 'rate_limited'
+/**
+ * `rate_limited`: the caller went over GEMINI_GUEST_LIMIT (per IP) or GEMINI_USER_LIMIT (per account), server/rate-limit.ts.
+ * `sign_in_required`: GEMINI_REQUIRE_SIGN_IN is on and the caller is a guest (server/ai-flags.ts).
+ * `disabled`: AI_DISABLED is on, so nobody gets Gemini (server/ai-flags.ts).
+ */
+export type FallbackReason =
+  | 'no_api_key'
+  | 'gemini_failed'
+  | 'invalid_output'
+  | 'rate_limited'
+  | 'sign_in_required'
+  | 'disabled'
 
 export interface PlanResponse {
   plan: Plan

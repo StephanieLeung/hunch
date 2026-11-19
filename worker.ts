@@ -127,6 +127,9 @@ export interface Env extends DOBindings<typeof __DO_MANIFEST__> {
   GEMINI_API_KEY?: string
   ELEVENLABS_API_KEY?: string
   ELEVENLABS_VOICE_ID?: string
+  /** Quota protection flags, '1' or 'true' = on (src/server/ai-flags.ts). */
+  GEMINI_REQUIRE_SIGN_IN?: string
+  AI_DISABLED?: string
 }
 
 export type AppContext = { Bindings: Env }

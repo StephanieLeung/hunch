@@ -105,8 +105,8 @@ function Session({ plan, planPersonalized, baseline, areas, sessionNumber }: Ses
   const vision = useVisionEngine()
   const { engine } = vision
   const mode = useDataMode()
-  // ElevenLabs TTS is signed-in only (CLAUDE.md rule 7): guests hear the intro and recap in the browser voice.
-  const voice = useVoicePlayer({ mode: VOICE_MODE, fetchTts: mode === 'account' ? coachApi.tts : undefined })
+  // Guests too. When the server refuses TTS (AI_DISABLED or a rate limit), the player uses the browser voice.
+  const voice = useVoicePlayer({ mode: VOICE_MODE, fetchTts: coachApi.tts })
   const saver = useSaveSession()
   /**
    * The plan this session runs, fixed at Start. The plan can change under us (work mode's

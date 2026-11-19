@@ -8,7 +8,7 @@
  *   speaks the same text.
  * - Dynamic text (the Gemini intro and summary) uses ElevenLabs TTS only in
  *   VOICE_MODE=elevenlabs, because each call costs characters. Otherwise, or if
- *   TTS isn't configured or fails, the free browser voice speaks it.
+ *   TTS is off, rate-limited, not configured or fails, the free browser voice speaks it.
  *
  * No DeepSpace imports (CLAUDE.md): the TTS call is passed in as `fetchTts`
  * (the app passes coachApi.tts).
@@ -45,7 +45,7 @@ export interface VoiceBackend {
 
 export interface VoicePlayerOptions {
   mode: VoiceMode
-  /** ElevenLabs audio for dynamic text; null when TTS isn't configured. Only used in `elevenlabs` mode. */
+  /** ElevenLabs audio for dynamic text; null when TTS is off or not configured. Only used in `elevenlabs` mode. */
   fetchTts?: (text: string) => Promise<Blob | null>
   backend?: VoiceBackend
   /** URL folder of the static clips. */

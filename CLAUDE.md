@@ -28,7 +28,7 @@ Pitch: "Back and neck pain from desk work affects almost everyone with an office
 4. **Thresholds are relative to the user's calibrated baseline**, never absolute pixel values. Our two webcam setups differ, and so will the judges'.
 5. **Smooth everything.** Apply an exponential moving average to landmark-derived metrics, and require a condition to hold for a duration before acting (no flicker, no nagging).
 6. **Gemini picks from our stretch library.** It returns stretch IDs from a fixed list and never invents stretches we can't detect. Validate server-side.
-7. **Sign-in is optional, but paid routes are guarded.** Guests can use the whole loop, so `/api/coach/plan`, `/intro` and `/summary` also serve signed-out callers. A guest gets a best-effort per-IP limit (`src/server/guest-limit.ts`, `GUEST_LIMIT`), and over it the route returns the built-in fallback (`fallbackReason: 'rate_limited'`) without calling Gemini. `/api/coach/tts` (ElevenLabs, our scarcest quota) still checks `resolveAuth` and returns 401 without a real user; guests hear the browser voice for dynamic lines. Disable the triggering button while a call is in flight.
+7. **Sign-in is optional, but paid routes are guarded.** Guests can use the whole loop, so every `/api/coach/*` route serves signed-out callers. Best-effort limits (`src/server/rate-limit.ts`) apply per IP for guests and per account for signed-in users. Over them, `/plan`, `/intro` and `/summary` return the built-in fallback (`fallbackReason: 'rate_limited'`) without calling Gemini, and `/tts` returns 429 so the client uses the browser voice. ElevenLabs can't bill overage on our plan, so its worst case is running out of monthly characters. Two server-side flags tighten this (see [Secrets and flags](#secrets-and-flags)): `GEMINI_REQUIRE_SIGN_IN` and `AI_DISABLED`. Disable the triggering button while a call is in flight.
 
 ## Stack (already scaffolded)
 
@@ -125,7 +125,8 @@ src/
                          # shown by components/coach/WorkReport.tsx on /work after stopping or personalizing
   server/
     coach-routes.ts      # /api/coach/* (plan, intro, summary, tts)
-    guest-limit.ts       # per-IP rate limit for guests on the Gemini routes (best-effort, in memory)
+    rate-limit.ts        # best-effort, in-memory limits: per IP for guests, per account for users
+    ai-flags.ts          # GEMINI_REQUIRE_SIGN_IN / AI_DISABLED: server-side quota protection flags
     coach-schemas.ts     # the /api/coach contract: zod request/response schemas, size caps
     prompts.ts           # all Gemini prompts in one place
     fallbacks.ts         # built-in plan/intro/summary when Gemini is missing or fails
@@ -161,13 +162,18 @@ npx deepspace secrets set GEMINI_API_KEY=... ELEVENLABS_API_KEY=... ELEVENLABS_V
 
 - `.dev.vars` is **generated** from the store on `dev start`. Never edit or commit it.
 - A running dev server picks up changes only on restart. The deployed app picks them up only on the next `deploy`.
+- **Quota protection flags** (`src/server/ai-flags.ts`) also live in the store, because client flags can be bypassed. `1` or `true` = on; unset = off:
+  - `GEMINI_REQUIRE_SIGN_IN`: guests get the built-in plan/intro/summary (`fallbackReason: 'sign_in_required'`) without calling Gemini. They keep the ElevenLabs voice: it can't bill overage on our plan, and Gemini might.
+  - `AI_DISABLED`: no Gemini or ElevenLabs calls for anyone (`fallbackReason: 'disabled'`, `/tts` → 503 → browser voice). Wins over the other flag. The emergency stop if someone is draining our quota.
+
+  Flip one with `npx deepspace secrets set GEMINI_REQUIRE_SIGN_IN=1` (or `=0` to turn it off), then `npx deepspace deploy`. Local dev reads the same store (config `prd`), so it picks the flag up on the next `dev start`.
 - Use **one** DeepSpace app for the team. Add the second person as a collaborator rather than creating a second app (docs: `/guides/collaborators.md`). We have two accounts with $50 credits each, so avoid anything that burns credits unnecessarily.
 
 Client flags live in `src/config.ts`, with defaults plus a URL-query override so they can flip in the deployed app without a rebuild (for example `?demo=1&debug=1&voice=browser`):
 
 | Flag | Values | Default | Effect |
 |---|---|---|---|
-| `VOICE_MODE` (`?voice=browser`) | `browser` \| `elevenlabs` | `elevenlabs` | Dynamic text (intro, summary) only: `elevenlabs` uses `/api/coach/tts` for signed-in users (guests always get the browser voice); `?voice=browser` speaks it with free `speechSynthesis`, so tests don't spend ElevenLabs characters. Static lines always play the committed ElevenLabs clips (free) |
+| `VOICE_MODE` (`?voice=browser`) | `browser` \| `elevenlabs` | `elevenlabs` | Dynamic text (intro, summary) only: `elevenlabs` uses `/api/coach/tts`, for guests too (the browser voice when the server refuses: a rate limit or `AI_DISABLED`); `?voice=browser` speaks it with free `speechSynthesis`, so tests don't spend ElevenLabs characters. Static lines always play the committed ElevenLabs clips (free) |
 | `DEMO_MODE` | bool | `false` | shrinks every timer to seconds (stretch break 15s, plan rebuild 10s). Also a switch in Settings, remembered per browser (`hunch:demo`); `?demo` in the URL wins and `?demo=0` forces it off. Changing it reloads the page |
 | `DEBUG_OVERLAY` | bool | `false` | skeleton + live metric readouts |
 | `PIP_CAMERA` (`?pipcam=1`) | bool | `false` | forces the work-mode widget's camera on for that load. Users can also toggle it (camera button in the widget and on /work; remembered per browser): it shows the camera in a frame with live slouch detection instead of the big cat |

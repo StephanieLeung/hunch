@@ -7,7 +7,7 @@ import { jsonColumn, OWNER_ONLY_PERMISSIONS, USER_ID_COLUMN } from './owner-only
 export interface PlanData extends Plan {
   /** Stamped by the server. Never send it. */
   userId?: string
-  /** 'fallback' when Gemini wasn't used (no key, failed, invalid output, or a guest over the limit). */
+  /** 'fallback' when Gemini wasn't used (no key, failed, invalid output, a rate limit, or a protection flag). */
   source: CoachSource
 }
 

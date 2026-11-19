@@ -4,9 +4,9 @@
  *   ?demo=1            DEMO_MODE      shrink every timer to seconds
  *   ?debug=1           DEBUG_OVERLAY  skeleton + live metric readouts
  *   ?voice=browser     VOICE_MODE     speak the dynamic intro/summary with free speechSynthesis instead
- *                                    of ElevenLabs TTS (the default; TTS is signed-in only, so guests
- *                                    always get the browser voice). Static lines are always the
- *                                    committed ElevenLabs clips
+ *                                    of ElevenLabs TTS (the default, for guests too; when the server
+ *                                    refuses TTS, the browser voice speaks it). Static lines are always
+ *                                    the committed ElevenLabs clips
  *   ?pipcam=1          PIP_CAMERA     force the work-mode widget's camera on for this load (users can
  *                                    also toggle it; camera-preference.ts remembers their choice)
  *

@@ -2,15 +2,20 @@
  * /api/coach/*: the personalized plan, session intro and summary (Gemini),
  * and text-to-speech (ElevenLabs).
  *
- * Sign-in is optional in Hunch, so /plan, /intro and /summary also serve
- * signed-out guests, behind a best-effort per-IP limit (guest-limit.ts): over
- * it, they answer with the built-in fallback instead of calling Gemini. /tts
- * stays signed-in only (ElevenLabs is our scarcest quota and the demo needs
- * it); guests hear the browser voice instead. CLAUDE.md rule 7.
+ * Sign-in is optional in Hunch, so every route also serves signed-out guests,
+ * behind best-effort limits (rate-limit.ts): per IP for guests, per account
+ * for signed-in users. Over the limit, /plan, /intro and /summary answer with
+ * the built-in fallback instead of calling Gemini, and /tts answers 429 (the
+ * client uses the browser voice). /tts has its own limits. CLAUDE.md rule 7.
+ *
+ * Two server-side flags (ai-flags.ts) tighten this on the public app:
+ * GEMINI_REQUIRE_SIGN_IN gives guests the fallback instead of Gemini, and
+ * AI_DISABLED stops every Gemini and ElevenLabs call.
  *
  * Bodies are size-capped and zod-validated. When a key is missing or a call
- * fails, /plan, /intro and /summary fall back to built-in text (and say so);
- * /tts answers 503 so the client uses the browser voice.
+ * fails, /plan, /intro and /summary fall back to built-in text (and say so).
+ * /tts answers 503 (off or not configured), 429 (a limit) or 502 (ElevenLabs
+ * failed), and the client uses the browser voice for each.
  */
 
 import { Hono, type Context } from 'hono'
@@ -19,6 +24,7 @@ import type { z } from 'zod'
 import { isAnonymousUserId } from 'deepspace/worker'
 import type { VerifyResult } from 'deepspace/worker'
 import type { AppContext, Env } from '../../worker.js'
+import { readAiFlags } from './ai-flags.js'
 import {
   GeminiPlanSchema,
   INTRO_BODY_MAX,
@@ -42,8 +48,15 @@ import {
 import { ElevenLabsError, synthesizeSpeech } from './elevenlabs.js'
 import { fallbackIntro, fallbackPlan, fallbackSummary, toPlanStretch } from './fallbacks.js'
 import { callGemini } from './gemini.js'
-import { createRateLimiter, GUEST_LIMIT, type RateLimiter } from './guest-limit.js'
 import { buildIntroPrompt, buildPlanPrompt, buildSummaryPrompt, type Prompt } from './prompts.js'
+import {
+  createRateLimiter,
+  GEMINI_GUEST_LIMIT,
+  GEMINI_USER_LIMIT,
+  TTS_GUEST_LIMIT,
+  TTS_USER_LIMIT,
+  type RateLimiter,
+} from './rate-limit.js'
 
 type ResolveAuth = (req: Request, env: Env) => Promise<VerifyResult | null>
 type CoachContext = Context<AppContext>
@@ -55,6 +68,11 @@ async function resolveCaller(c: CoachContext, resolveAuth: ResolveAuth): Promise
   const auth = await resolveAuth(c.req.raw, c.env)
   if (auth && !isAnonymousUserId(auth.userId)) return { kind: 'user', userId: auth.userId }
   return { kind: 'guest', ip: c.req.header('CF-Connecting-IP') ?? 'unknown' }
+}
+
+/** Counts one call against the caller's limit: per IP for a guest, per account for a user. */
+function take(caller: Caller, guest: RateLimiter, user: RateLimiter): boolean {
+  return caller.kind === 'guest' ? guest.take(caller.ip) : user.take(caller.userId)
 }
 
 /** Attribution: these calls cost money, and the platform's request log carries no user. Never the IP. */
@@ -147,34 +165,44 @@ async function generateText(
   return { text: parsed.data.text, source: 'gemini' }
 }
 
+/** One per provider and kind of caller: per IP for guests, per account for users. */
+export interface CoachLimiters {
+  geminiGuest: RateLimiter
+  geminiUser: RateLimiter
+  ttsGuest: RateLimiter
+  ttsUser: RateLimiter
+}
+
 export function registerCoachRoutes(
   app: Hono<AppContext>,
   resolveAuth: ResolveAuth,
-  /** Per-IP limit for guests on the Gemini routes. Passed in by tests. */
-  guestLimiter: RateLimiter = createRateLimiter(GUEST_LIMIT),
+  /** Passed in by tests; defaults to the limits in rate-limit.ts. */
+  limiters: Partial<CoachLimiters> = {},
 ): void {
   const coach = new Hono<AppContext>()
+  const geminiGuestLimiter = limiters.geminiGuest ?? createRateLimiter(GEMINI_GUEST_LIMIT)
+  const geminiUserLimiter = limiters.geminiUser ?? createRateLimiter(GEMINI_USER_LIMIT)
+  const ttsGuestLimiter = limiters.ttsGuest ?? createRateLimiter(TTS_GUEST_LIMIT)
+  const ttsUserLimiter = limiters.ttsUser ?? createRateLimiter(TTS_USER_LIMIT)
 
-  /** Resolves and logs the caller. True when a guest is over GUEST_LIMIT: answer with the fallback. */
-  async function guestOverLimit(c: CoachContext): Promise<boolean> {
+  /** Why a Gemini route must answer with the fallback, or null to call Gemini. Counts the call against the caller's limit. */
+  async function blockedReason(c: CoachContext, route: string): Promise<FallbackReason | null> {
+    const flags = readAiFlags(c.env)
+    if (flags.disabled) return 'disabled'
     const caller = await resolveCaller(c, resolveAuth)
     logCall(c, caller)
-    return caller.kind === 'guest' && !guestLimiter.take(caller.ip)
+    if (caller.kind === 'guest' && flags.geminiRequiresSignIn) return 'sign_in_required'
+    if (take(caller, geminiGuestLimiter, geminiUserLimiter)) return null
+    warn(route, `over the ${caller.kind} rate limit`)
+    return 'rate_limited'
   }
-
-  // TTS is signed-in only, checked before any body is read.
-  coach.use('/tts', async (c, next) => {
-    const caller = await resolveCaller(c, resolveAuth)
-    if (caller.kind === 'guest') return c.json({ error: 'unauthorized' } satisfies CoachErrorBody, 401)
-    logCall(c, caller)
-    await next()
-  })
 
   coach.post('/plan', limit(PLAN_BODY_MAX), async (c) => {
     const body = await parseBody(c, PlanRequestSchema)
     if (!body.ok) return body.response
     const req = body.data
-    if (await guestOverLimit(c)) return c.json(planFallback(req, 'rate_limited'))
+    const blocked = await blockedReason(c, 'plan')
+    if (blocked) return c.json(planFallback(req, blocked))
 
     const key = c.env.GEMINI_API_KEY
     if (!key) return c.json(planFallback(req, 'no_api_key'))
@@ -209,7 +237,8 @@ export function registerCoachRoutes(
     const body = await parseBody(c, IntroRequestSchema)
     if (!body.ok) return body.response
     const req = body.data
-    if (await guestOverLimit(c)) return c.json(textFallback(fallbackIntro(req), 'rate_limited'))
+    const blocked = await blockedReason(c, 'intro')
+    if (blocked) return c.json(textFallback(fallbackIntro(req), blocked))
     return c.json(await generateText(c.env, 'intro', buildIntroPrompt(req), IntroTextSchema, () => fallbackIntro(req)))
   })
 
@@ -217,7 +246,8 @@ export function registerCoachRoutes(
     const body = await parseBody(c, SummaryRequestSchema)
     if (!body.ok) return body.response
     const req = body.data
-    if (await guestOverLimit(c)) return c.json(textFallback(fallbackSummary(req), 'rate_limited'))
+    const blocked = await blockedReason(c, 'summary')
+    if (blocked) return c.json(textFallback(fallbackSummary(req), blocked))
     return c.json(
       await generateText(c.env, 'summary', buildSummaryPrompt(req), SummaryTextSchema, () => fallbackSummary(req)),
     )
@@ -226,9 +256,16 @@ export function registerCoachRoutes(
   coach.post('/tts', limit(TTS_BODY_MAX), async (c) => {
     const body = await parseBody(c, TtsRequestSchema)
     if (!body.ok) return body.response
+    // 503 (off or not configured) and 429 (over the limit) both make the client use the browser voice.
+    if (readAiFlags(c.env).disabled) return c.json({ error: 'tts_unavailable' } satisfies CoachErrorBody, 503)
+    const caller = await resolveCaller(c, resolveAuth)
+    logCall(c, caller)
+    if (!take(caller, ttsGuestLimiter, ttsUserLimiter)) {
+      warn('tts', `over the ${caller.kind} rate limit`)
+      return c.json({ error: 'tts_rate_limited' } satisfies CoachErrorBody, 429)
+    }
 
     const { ELEVENLABS_API_KEY: key, ELEVENLABS_VOICE_ID: voiceId } = c.env
-    // 503 = not configured: the client falls back to the browser voice.
     if (!key || !voiceId) return c.json({ error: 'tts_unavailable' } satisfies CoachErrorBody, 503)
 
     try {
