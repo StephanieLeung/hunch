@@ -3,10 +3,10 @@ import type { VerifyResult } from 'deepspace/worker'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AppContext, Env } from '../../worker'
 import type { PlanResponse, TextResponse } from './coach-schemas'
-import { registerCoachRoutes } from './coach-routes'
+import { registerCoachRoutes, type CoachLimiters } from './coach-routes'
 import { ELEVENLABS_MODEL_ID, VOICE_SETTINGS } from './elevenlabs'
 import { GEMINI_MODEL } from './gemini'
-import { createRateLimiter } from './guest-limit'
+import { createRateLimiter } from './rate-limit'
 import { PLAN_STRETCH_IDS } from './stretch-library'
 import { GEMINI_PLAN, PLAN_REQUEST, SUMMARY_REQUEST } from './test-fixtures'
 
@@ -18,26 +18,37 @@ const USER = { userId: 'user-1', claims: {} } as unknown as VerifyResult
 const resolveAuth = vi.fn<(req: Request, env: Env) => Promise<VerifyResult | null>>()
 const fetchMock = vi.fn<typeof fetch>()
 
-function makeApp() {
+/** A fresh app, so limiter counts carry across one test's requests only. */
+function makeApp(limiters: Partial<CoachLimiters> = {}) {
   const app = new Hono<AppContext>()
-  registerCoachRoutes(app, resolveAuth)
+  registerCoachRoutes(app, resolveAuth, limiters)
   return app
 }
+
+/** Allows `max` requests per key per minute. */
+const limiter = (max: number) => createRateLimiter({ max, windowMs: 60_000, maxKeys: 100 })
 
 function env(overrides: Partial<Env> = {}): Env {
   return { ...overrides } as Env
 }
 
-function post(path: string, body: unknown, e: Env = env()) {
-  return makeApp().request(
+const ALL_KEYS = env({ GEMINI_API_KEY: GEMINI_KEY, ELEVENLABS_API_KEY: ELEVEN_KEY, ELEVENLABS_VOICE_ID: VOICE_ID })
+
+/** The mocked resolveAuth decides who's calling; `ip` keys the guest limits. */
+function postTo(app: Hono<AppContext>, path: string, body: unknown, e: Env = env(), ip = '203.0.113.7') {
+  return app.request(
     `/api/coach/${path}`,
     {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer test-jwt' },
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer test-jwt', 'CF-Connecting-IP': ip },
       body: typeof body === 'string' ? body : JSON.stringify(body),
     },
     e,
   )
+}
+
+function post(path: string, body: unknown, e: Env = env()) {
+  return postTo(makeApp(), path, body, e)
 }
 
 /** A Gemini generateContent reply whose text part is `text`. */
@@ -46,6 +57,11 @@ function geminiReply(text: string, status = 200) {
     status,
     headers: { 'Content-Type': 'application/json' },
   })
+}
+
+/** An ElevenLabs reply. A new one per call: a Response body can only be read once. */
+function audioReply() {
+  return new Response(new Uint8Array([1]), { headers: { 'Content-Type': 'audio/mpeg' } })
 }
 
 const INTRO_REQUEST = { stretches: ['neck_tilt', 'chest_opener'], discomfortAreas: ['neck'] }
@@ -64,25 +80,22 @@ afterEach(() => {
 })
 
 const ANON = { userId: 'anon-123', claims: {} } as unknown as VerifyResult
+/** Both kinds of guest: no JWT, and DeepSpace's anonymous viewer session. */
+const GUESTS: [string, VerifyResult | null][] = [
+  ['no session', null],
+  ['an anonymous session', ANON],
+]
 
 describe('auth', () => {
-  const allKeys = env({ GEMINI_API_KEY: GEMINI_KEY, ELEVENLABS_API_KEY: ELEVEN_KEY, ELEVENLABS_VOICE_ID: VOICE_ID })
-
-  it.each([
-    ['no session', null],
-    ['an anonymous session', ANON],
-  ])('/tts returns 401 for %s and calls nothing', async (_, auth) => {
+  it.each(GUESTS)('/tts serves a guest with %s', async (_, auth) => {
     resolveAuth.mockResolvedValue(auth)
-    const res = await post('tts', { text: 'Hello' }, allKeys)
-    expect(res.status).toBe(401)
-    expect(await res.json()).toEqual({ error: 'unauthorized' })
-    expect(fetchMock).not.toHaveBeenCalled()
+    fetchMock.mockResolvedValue(audioReply())
+    const res = await post('tts', { text: 'Hello' }, ALL_KEYS)
+    expect(res.status).toBe(200)
+    expect(res.headers.get('Content-Type')).toBe('audio/mpeg')
   })
 
-  it.each([
-    ['no session', null],
-    ['an anonymous session', ANON],
-  ])('/plan, /intro and /summary serve a guest with %s', async (_, auth) => {
+  it.each(GUESTS)('/plan, /intro and /summary serve a guest with %s', async (_, auth) => {
     resolveAuth.mockResolvedValue(auth)
     expect(await (await post('plan', PLAN_REQUEST)).json()).toMatchObject({ source: 'fallback', fallbackReason: 'no_api_key' })
     expect(await (await post('intro', INTRO_REQUEST)).json()).toMatchObject({ source: 'fallback', fallbackReason: 'no_api_key' })
@@ -103,26 +116,11 @@ describe('auth', () => {
   })
 })
 
-describe('guest limit', () => {
-  /** One app per test, so the limiter's count carries across its requests. */
-  function limitedApp(max: number) {
-    const app = new Hono<AppContext>()
-    registerCoachRoutes(app, resolveAuth, createRateLimiter({ max, windowMs: 60_000, maxKeys: 100 }))
-    return app
-  }
-
-  function postTo(app: Hono<AppContext>, path: string, body: unknown, e: Env = env(), ip = '203.0.113.7') {
-    return app.request(
-      `/api/coach/${path}`,
-      { method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip }, body: JSON.stringify(body) },
-      e,
-    )
-  }
-
+describe('Gemini guest limit', () => {
   it('answers a guest over the limit with the fallback, without calling Gemini', async () => {
     resolveAuth.mockResolvedValue(null)
     fetchMock.mockResolvedValueOnce(geminiReply(JSON.stringify(GEMINI_PLAN)))
-    const app = limitedApp(1)
+    const app = makeApp({ geminiGuest: limiter(1) })
     const e = env({ GEMINI_API_KEY: GEMINI_KEY })
 
     expect(await (await postTo(app, 'plan', PLAN_REQUEST, e)).json()).toMatchObject({ source: 'gemini' })
@@ -137,7 +135,7 @@ describe('guest limit', () => {
 
   it('counts each IP separately', async () => {
     resolveAuth.mockResolvedValue(null)
-    const app = limitedApp(1)
+    const app = makeApp({ geminiGuest: limiter(1) })
     await postTo(app, 'plan', PLAN_REQUEST, env(), '198.51.100.1')
     const other = await (await postTo(app, 'plan', PLAN_REQUEST, env(), '198.51.100.2')).json()
     expect(other).toMatchObject({ fallbackReason: 'no_api_key' })
@@ -145,16 +143,135 @@ describe('guest limit', () => {
 
   it('does not count invalid bodies', async () => {
     resolveAuth.mockResolvedValue(null)
-    const app = limitedApp(1)
+    const app = makeApp({ geminiGuest: limiter(1) })
     expect((await postTo(app, 'plan', { discomfortAreas: ['knees'] })).status).toBe(400)
     expect(await (await postTo(app, 'plan', PLAN_REQUEST)).json()).toMatchObject({ fallbackReason: 'no_api_key' })
   })
 
-  it('never limits a signed-in user', async () => {
-    const app = limitedApp(1)
+  it('does not count signed-in users against the guest limit', async () => {
+    const app = makeApp({ geminiGuest: limiter(1) })
     for (let i = 0; i < 3; i++) {
       expect(await (await postTo(app, 'plan', PLAN_REQUEST)).json()).toMatchObject({ fallbackReason: 'no_api_key' })
     }
+  })
+})
+
+describe('Gemini per-account limit', () => {
+  const OTHER_USER = { userId: 'user-2', claims: {} } as unknown as VerifyResult
+
+  it('answers a user over the limit with the fallback, without calling Gemini', async () => {
+    fetchMock.mockResolvedValueOnce(geminiReply(JSON.stringify(GEMINI_PLAN)))
+    const app = makeApp({ geminiUser: limiter(1) })
+    const e = env({ GEMINI_API_KEY: GEMINI_KEY })
+
+    expect(await (await postTo(app, 'plan', PLAN_REQUEST, e)).json()).toMatchObject({ source: 'gemini' })
+    expect(await (await postTo(app, 'intro', INTRO_REQUEST, e)).json()).toMatchObject({
+      source: 'fallback',
+      fallbackReason: 'rate_limited',
+    })
+    expect(await (await postTo(app, 'summary', SUMMARY_REQUEST, e)).json()).toMatchObject({ fallbackReason: 'rate_limited' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(console.warn).toHaveBeenCalledWith('[coach] intro: over the user rate limit')
+  })
+
+  it('counts each account separately', async () => {
+    const app = makeApp({ geminiUser: limiter(1) })
+    await postTo(app, 'plan', PLAN_REQUEST)
+    resolveAuth.mockResolvedValue(OTHER_USER)
+    expect(await (await postTo(app, 'plan', PLAN_REQUEST)).json()).toMatchObject({ fallbackReason: 'no_api_key' })
+  })
+})
+
+describe('TTS limits', () => {
+  const tts = (app: Hono<AppContext>, ip?: string) => postTo(app, 'tts', { text: 'Hello' }, ALL_KEYS, ip)
+
+  beforeEach(() => {
+    fetchMock.mockImplementation(async () => audioReply())
+  })
+
+  it('returns 429 to a user over the limit, without calling ElevenLabs', async () => {
+    const app = makeApp({ ttsUser: limiter(1) })
+    expect((await tts(app)).status).toBe(200)
+    const res = await tts(app)
+    expect(res.status).toBe(429)
+    expect(await res.json()).toEqual({ error: 'tts_rate_limited' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('returns 429 to a guest over the limit, counted per IP', async () => {
+    resolveAuth.mockResolvedValue(null)
+    const app = makeApp({ ttsGuest: limiter(1) })
+    expect((await tts(app, '198.51.100.1')).status).toBe(200)
+    expect((await tts(app, '198.51.100.1')).status).toBe(429)
+    expect((await tts(app, '198.51.100.2')).status).toBe(200)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not count invalid bodies', async () => {
+    const app = makeApp({ ttsUser: limiter(1) })
+    expect((await postTo(app, 'tts', { text: '' }, ALL_KEYS)).status).toBe(400)
+    expect((await tts(app)).status).toBe(200)
+  })
+})
+
+describe('protection flags', () => {
+  describe('GEMINI_REQUIRE_SIGN_IN', () => {
+    const e = env({ ...ALL_KEYS, GEMINI_REQUIRE_SIGN_IN: '1' })
+
+    it.each(GUESTS)('gives a guest with %s the Gemini fallback but keeps the ElevenLabs voice', async (_, auth) => {
+      resolveAuth.mockResolvedValue(auth)
+      fetchMock.mockResolvedValue(audioReply())
+      const fallback = { source: 'fallback', fallbackReason: 'sign_in_required' }
+      expect(await (await post('plan', PLAN_REQUEST, e)).json()).toMatchObject(fallback)
+      expect(await (await post('intro', INTRO_REQUEST, e)).json()).toMatchObject(fallback)
+      expect(await (await post('summary', SUMMARY_REQUEST, e)).json()).toMatchObject(fallback)
+      expect((await post('tts', { text: 'Hello' }, e)).status).toBe(200)
+      // The only provider call was ElevenLabs.
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      expect(String(fetchMock.mock.calls[0][0])).toContain('/v1/text-to-speech/')
+    })
+
+    it('still serves a signed-in user', async () => {
+      fetchMock.mockResolvedValueOnce(geminiReply(JSON.stringify(GEMINI_PLAN))).mockResolvedValueOnce(audioReply())
+      expect(await (await post('plan', PLAN_REQUEST, e)).json()).toMatchObject({ source: 'gemini' })
+      expect((await post('tts', { text: 'Hello' }, e)).status).toBe(200)
+    })
+
+    it('is off when set to 0', async () => {
+      resolveAuth.mockResolvedValue(null)
+      fetchMock.mockResolvedValue(geminiReply(JSON.stringify(GEMINI_PLAN)))
+      const off = env({ ...ALL_KEYS, GEMINI_REQUIRE_SIGN_IN: '0' })
+      expect(await (await post('plan', PLAN_REQUEST, off)).json()).toMatchObject({ source: 'gemini' })
+    })
+
+    it("doesn't count a refused guest against the guest limit", async () => {
+      resolveAuth.mockResolvedValue(null)
+      fetchMock.mockResolvedValue(geminiReply(JSON.stringify(GEMINI_PLAN)))
+      const app = makeApp({ geminiGuest: limiter(1) })
+      await postTo(app, 'plan', PLAN_REQUEST, e)
+      await postTo(app, 'plan', PLAN_REQUEST, e)
+      expect(await (await postTo(app, 'plan', PLAN_REQUEST, ALL_KEYS)).json()).toMatchObject({ source: 'gemini' })
+    })
+  })
+
+  describe('AI_DISABLED', () => {
+    const e = env({ ...ALL_KEYS, AI_DISABLED: 'true', GEMINI_REQUIRE_SIGN_IN: '1' })
+    const EVERYONE: [string, VerifyResult | null][] = [...GUESTS, ['a signed-in user', USER]]
+
+    it.each(EVERYONE)('gives %s the fallback and the browser voice, without calling anything', async (_, auth) => {
+      resolveAuth.mockResolvedValue(auth)
+      const fallback = { source: 'fallback', fallbackReason: 'disabled' }
+      const plan = (await (await post('plan', PLAN_REQUEST, e)).json()) as PlanResponse
+      expect(plan).toMatchObject(fallback)
+      expect(plan.plan.stretches.length).toBeGreaterThanOrEqual(3)
+      expect(await (await post('intro', INTRO_REQUEST, e)).json()).toMatchObject(fallback)
+      expect(await (await post('summary', SUMMARY_REQUEST, e)).json()).toMatchObject(fallback)
+      const tts = await post('tts', { text: 'Hello' }, e)
+      expect(tts.status).toBe(503)
+      expect(await tts.json()).toEqual({ error: 'tts_unavailable' })
+      expect(fetchMock).not.toHaveBeenCalled()
+      expect(resolveAuth).not.toHaveBeenCalled()
+    })
   })
 })
 

@@ -8,7 +8,9 @@
  * It runs until the profile says the plan came from work (driftFrom: 'work'; a
  * fresh scan resets it), so each scan gets one personalized plan. Gemini is a
  * paid call: at most one request per page visit, never from the frame loop
- * (rule 3). Guests can call it too, within the route's per-IP limit (rule 7).
+ * (rule 3). Guests can call it too, within the route's limits (rule 7). With
+ * GEMINI_REQUIRE_SIGN_IN on, a guest's rebuild always falls back and is retried
+ * on the next visit.
  *
  * Gemini can take a while. The request is not cancelled when the page unmounts
  * (e.g. the user starts the stretch break): the new plan still gets saved, and
@@ -95,7 +97,7 @@ export function usePersonalizePlan({ work, profile }: UsePersonalizePlanOptions)
         const res = await coachApi.plan(
           { front: drift, side: profile.side ?? undefined, discomfortAreas: profile.discomfortAreas },
         )
-        // The route's built-in plan (Gemini failed, or a guest is over the limit) only knows the
+        // The route's built-in plan (Gemini failed, a rate limit, or a protection flag) only knows the
         // areas, not the drift: don't save it as personalized, so the next visit tries again.
         if (res.source === 'fallback') throw new Error(`Gemini fell back (${res.fallbackReason ?? 'unknown'})`)
         const plan: Plan = res.plan

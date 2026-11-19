@@ -1,12 +1,12 @@
 /**
- * Best-effort rate limit for signed-out guests on the Gemini routes
- * (/api/coach/plan, /intro, /summary). Sign-in is optional, so these routes
- * are open: this keeps a naive script from draining our Gemini quota.
+ * Best-effort rate limits on the paid /api/coach routes: per IP for guests,
+ * per account for signed-in users. They keep a naive script from draining our
+ * Gemini and ElevenLabs quotas.
  *
  * In memory, per Worker isolate: Cloudflare runs many isolates and recycles
- * them, so a determined caller can get past it. That's acceptable: over the
- * limit the routes answer with the built-in fallback text, and Gemini falls
- * back on its own when the quota runs out, so the app never breaks.
+ * them, so a determined caller can get past it. That's acceptable: over a
+ * limit the routes fall back (built-in text, or 429 → the browser voice), so
+ * the app never breaks. The emergency stop is AI_DISABLED (ai-flags.ts).
  */
 
 export interface RateLimit {
@@ -17,8 +17,23 @@ export interface RateLimit {
   maxKeys: number
 }
 
-/** A full guest loop is about 3 calls (plan, intro, summary), so 20 is generous. */
-export const GUEST_LIMIT: RateLimit = { max: 20, windowMs: 10 * 60_000, maxKeys: 10_000 }
+const HOUR = 60 * 60_000
+
+/**
+ * Gemini routes (/plan, /intro and /summary share one budget), per IP for guests and per account for
+ * users. A full loop is about 4 calls (plan twice, intro, summary), so ~7 loops an hour. Gemini is
+ * the one provider that could bill us.
+ */
+export const GEMINI_GUEST_LIMIT: RateLimit = { max: 30, windowMs: HOUR, maxKeys: 10_000 }
+export const GEMINI_USER_LIMIT: RateLimit = { max: 30, windowMs: HOUR, maxKeys: 10_000 }
+
+/**
+ * /tts, per IP for guests and per account for users: 2 calls per session (intro, recap), so ~15
+ * sessions an hour. Generous on purpose: ElevenLabs can't bill overage on our plan, so the worst
+ * case is running out of monthly characters (then everyone hears the browser voice).
+ */
+export const TTS_GUEST_LIMIT: RateLimit = { max: 30, windowMs: HOUR, maxKeys: 10_000 }
+export const TTS_USER_LIMIT: RateLimit = { max: 30, windowMs: HOUR, maxKeys: 10_000 }
 
 export interface RateLimiter {
   /** Counts one request for `key`. False when the key is over the limit (the request isn't counted). */

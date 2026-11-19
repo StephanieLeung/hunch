@@ -266,7 +266,7 @@ export default function ScanPage() {
               </>
             }
           />
-          <GuestSaveNote variant="saved" />
+          <GuestSaveNote variant={planRes?.fallbackReason === 'sign_in_required' ? 'savedUntailored' : 'saved'} />
           {DEBUG_OVERLAY && planRes && (
             <p className="text-xs text-muted-foreground">
               Plan source: {planRes.source}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createRateLimiter } from './guest-limit'
+import { createRateLimiter } from './rate-limit'
 
 describe('createRateLimiter', () => {
   it('allows up to max requests per key, then refuses without counting them', () => {

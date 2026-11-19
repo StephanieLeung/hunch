@@ -37,7 +37,7 @@ Success: in the demo, a judge sees two moments, equally important. First, the pl
 
 ## Capabilities and Constraints
 
-- Sign-in (DeepSpace) is optional. A guest's scan, plan and sessions stay in their browser and move into the account when they sign in. The Gemini routes serve guests within a per-IP limit; ElevenLabs TTS is signed-in only, so guests hear the browser voice for the intro and recap.
+- Sign-in (DeepSpace) is optional. A guest's scan, plan and sessions stay in their browser and move into the account when they sign in. The Gemini and ElevenLabs routes serve guests within a per-IP limit (and signed-in users within a per-account one). A server flag (`GEMINI_REQUIRE_SIGN_IN`) can restrict Gemini to signed-in users; guests then get the built-in plan but keep the ElevenLabs voice.
 - The camera is mandatory for the scan, work mode and sessions. A denied or missing camera is a real state the UI has to handle.
 - Real-time feedback is rule-based and plays pre-generated audio. Gemini writes only the plan, the session intro and the session summary.
 - Stretches come from a fixed library of nine (`src/server/stretch-library.ts`). `cross_body` is switched off, so plans use the other eight: neck tilt, neck rotation, side reach, chest opener, shoulder shrugs, prayer wrist, upper-back round and overhead triceps.

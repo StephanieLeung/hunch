@@ -1,10 +1,10 @@
 /**
  * Typed client for /api/coach/*. When signed in, every call sends the user's
  * JWT as `Authorization: Bearer` (from DeepSpace's getAuthToken(), which caches
- * and refreshes it). Signed out, calls go without it: /plan, /intro and
- * /summary serve guests, and /tts answers 401 (the voice player then uses the
- * browser voice). The routes cost real money, so disable the button that
- * triggers a call while it's in flight.
+ * and refreshes it). Signed out, calls go without it: every route serves
+ * guests too. When the server refuses TTS (AI_DISABLED or a rate limit), the
+ * voice player uses the browser voice. The routes cost real money, so disable
+ * the button that triggers a call while it's in flight.
  *
  * Types come from the server contract via `import type`, so no server code
  * ends up in the client bundle.
@@ -34,7 +34,7 @@ export type {
 export class CoachApiError extends Error {
   /** HTTP status. */
   readonly status: number
-  /** Server error code, e.g. 'unauthorized', 'invalid_body', 'tts_failed'. */
+  /** Server error code, e.g. 'invalid_body', 'tts_rate_limited', 'tts_failed'. */
   readonly code: string
 
   constructor(status: number, code: string) {
@@ -85,7 +85,7 @@ export const coachApi = {
 
   /**
    * ElevenLabs audio (audio/mpeg) for `text` (max TTS_MAX_CHARS, 600; longer text gets a 400).
-   * Resolves `null` when TTS isn't configured (503): speak it with the browser voice instead.
+   * Resolves `null` when TTS is off or not configured (503): speak it with the browser voice instead.
    */
   async tts(text: string, opts?: CallOptions): Promise<Blob | null> {
     const res = await post('tts', { text }, opts)
